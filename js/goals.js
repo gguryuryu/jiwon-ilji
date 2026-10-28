@@ -21,7 +21,9 @@ const updatePie = (element, percent) => {
 };
 
 // ---------- 지원 현황 위: 진행 중 · 남은 목표 · 자격 · 해 온 것 ----------
-const SHOWN = 4;
+const SHOWN = 3;
+let goalsCollapsed = false;
+try { goalsCollapsed = localStorage.getItem('goalsCollapsed') === 'true'; } catch { /* 저장할 수 없으면 펼침 */ }
 
 // 이름에 공부 기록의 구분(NCS·전공 등)이나 '필기'가 들어간 목표에는 오늘 루틴을 얼마나 했는지 붙이고, 누르면 공부 기록 탭으로 간다.
 function studyLink(goal) {
@@ -70,8 +72,8 @@ const doneItem = entry => `<li class="gb-item${entry.expired ? ' expired' : ''}"
 
 // 세 칸(해 온 것 · 진행 중 · 남은 목표)은 목표를 끌어다 놓아 상태를 바꿀 수 있다.
 function column(key, title, items, render, empty, add) {
-  // 진행 중은 지금 하는 일이라 모두 보여 준다. 나머지 칸은 4개까지만.
-  const limit = key === 'doing' ? Infinity : SHOWN;
+  // 상단은 각 칸을 세 개까지만 요약하고, 나머지는 전체 보기로 연다.
+  const limit = SHOWN;
   const more = items.length - limit;
   // 해 온 것의 +는 자격 · 점수와 이룬 일 중에서 고른다.
   const addButton = key === 'done'
@@ -83,10 +85,13 @@ function column(key, title, items, render, empty, add) {
 }
 
 export function goalStripHtml() {
-  return `<section class="goal-board" id="goal-strip" aria-label="목표와 해 온 것">
+  return `<section class="goal-board" id="goal-strip" aria-label="목표와 해 온 것"${goalsCollapsed ? ' data-collapsed="true"' : ''}>
+    <div class="goal-board-toolbar"><span>목표 · 해 온 것</span><button type="button" class="text-button" data-action="toggle-goals" aria-expanded="${!goalsCollapsed}" aria-controls="goal-columns">${goalsCollapsed ? '펼치기' : '접기'}</button></div>
+    <div class="goal-columns" id="goal-columns"${goalsCollapsed ? ' hidden' : ''}>
     ${column('done', '해 온 것', doneEntries(), doneItem, '이룬 목표, 자격증, 어학 점수가 여기에 쌓여요.', '')}
     ${column('doing', '진행 중', goalsIn('doing'), doingItem, '지금 하고 있는 목표', 'new-goal')}
     ${column('todo', '남은 목표', goalsIn('todo'), todoItem, '앞으로 하고 싶은 일', 'new-goal')}
+    </div>
   </section>`;
 }
 
@@ -400,6 +405,11 @@ main.addEventListener('click', event => {
   main.querySelectorAll('#goal-strip .gb-menu:not([hidden])').forEach(menu => { if (!menu.parentElement.contains(event.target)) { menu.hidden = true; menu.previousElementSibling.setAttribute('aria-expanded', 'false'); } });
   const control = event.target.closest('#goal-strip [data-action]'); if (!control) return;
   const action = control.dataset.action; const goal = (data.goals || []).find(entry => entry.id === control.dataset.id);
+  if (action === 'toggle-goals') {
+    goalsCollapsed = !goalsCollapsed;
+    try { localStorage.setItem('goalsCollapsed', String(goalsCollapsed)); } catch { /* 이 창에서는 기억 */ }
+    refreshGoals(); main.querySelector('[data-action=toggle-goals]')?.focus({ preventScroll: true }); return;
+  }
   if (action === 'all-goals') openGoalList();
   if (action === 'done-menu') {
     const menu = control.nextElementSibling; menu.hidden = !menu.hidden; control.setAttribute('aria-expanded', String(!menu.hidden));

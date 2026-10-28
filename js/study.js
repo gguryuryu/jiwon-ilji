@@ -57,7 +57,7 @@ function recordHtml() {
   return `<section class="study-panel study-record" aria-label="공부한 날">
     <div class="study-panel-head"><h2>공부한 날</h2><div class="grass-nav">${action('grass-prev', icon('chevron-left') + '<span class="sr-only">이전 반년</span>', '', 'icon-button')}<span>${halfYear(todayKey(), grassOffset).label}</span>${grassOffset < 0 ? action('grass-next', icon('chevron-right') + '<span class="sr-only">다음 반년</span>', '', 'icon-button') : '<span class="grass-nav-spacer"></span>'}</div></div>
     <div class="study-week">
-      <div class="study-week-numbers"><span>이번 주 루틴</span><strong>${week.done}<small> / ${week.total}</small></strong></div>
+      <div class="study-week-numbers"><span>이번 주 오늘까지</span><strong>${week.done}<small> / ${week.total}</small></strong></div>
       <div class="study-bar" role="progressbar" aria-label="이번 주 루틴, 오늘까지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div>
       <span class="study-week-note">오늘까지 할 루틴 기준</span>
     </div>
@@ -124,7 +124,7 @@ function booksHtml() {
       <div class="study-book-meta"><span>${esc(book.subject || '과목 미지정')}</span><span>${progress.completed} / ${book.total}${esc(book.unit)}</span></div>
     </li>`;
   }).join('');
-  return `<section class="study-panel study-books" aria-label="교재 진도">
+  return `<section class="study-panel study-books${books.length ? '' : ' is-empty'}" aria-label="교재 진도">
     <div class="study-panel-head"><h2>교재 진도</h2>${action('new-book', icon('plus') + '<span>교재 추가</span>', '', 'study-text-button')}</div>
     ${rows ? `<ul class="study-book-list">${rows}</ul>` : '<p class="study-panel-empty">교재의 전체 분량을 등록하고 루틴에 연결하면, 체크할 때마다 진도가 쌓여요.</p>'}
   </section>`;

@@ -31,3 +31,18 @@ test('D-day: 오늘·앞으로는 남은 날(사흘 안이면 강조), 지났거
   assert.deepEqual([0, 3, 4, -1].map(days => dDay(after(days))), [{ text: '오늘', soon: true }, { text: 'D-3', soon: true }, { text: 'D-4', soon: false }, { text: '', soon: false }]);
   assert.equal(dDay('').text, '');
 });
+
+test('지원 현황: 마감 지난 관심 공고만 별도 그룹으로 보여 주고 상태는 보존한다', async () => {
+  const { postingGroup } = await import('../js/model.js');
+  const items = [
+    { status: '관심', deadline: '2026-10-27' },
+    { status: '자소서 작성 중', deadline: '2026-10-27' },
+    { status: '관심', deadline: '2026-10-28' },
+    { status: '관심', deadline: '' },
+    { status: '지원 완료', deadline: '2026-10-27' },
+    { status: '최종 불합격', deadline: '2026-10-27' },
+  ];
+  const before = structuredClone(items);
+  assert.deepEqual(items.map(item => postingGroup(item, '2026-10-28')), ['closed-interest', 'closed-interest', 'interest', 'interest', 'active', 'done']);
+  assert.deepEqual(items, before);
+});

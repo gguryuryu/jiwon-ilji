@@ -65,15 +65,15 @@ const loopBar = seconds => { const span = BAR - 3; const step = Math.floor(secon
 // 도는 동안 블록 안에 생기는 진행 줄(남은 시간은 오른쪽 시계가 보여 준다)
 function progressHtml(block) {
   const until = untilState(block);
-  if (until) return `<span class="lab-indent"></span><span class="lab-ascii until" data-ascii>${asciiBar(until.progress)}</span><span class="lab-pct" data-pct>${Math.floor(until.progress * 100)}%</span><span class="lab-phase until">until ${hhmm(block.untilAt)}</span><span class="lab-left" data-left>${hms(until.left)}</span>`;
+  if (until) return `<span class="lab-indent"></span><span class="lab-ascii until" data-ascii>${asciiBar(until.progress)}</span><span class="lab-pct" data-pct>${Math.floor(until.progress * 100)}%</span><span class="lab-phase until">until ${hhmm(block.untilAt)}</span><span class="lab-left" title="현재 구간의 남은 시간" data-left>${hms(until.left)}</span>`;
   const plan = parsePomodoro(block.cond);
   if (plan) {
     const state = pomodoroState(plan, elapsedSeconds(block));
     const ratio = (state.phaseLength - state.left) / state.phaseLength;
-    return `<span class="lab-indent"></span><span class="lab-ascii ${state.phase}" data-ascii>${asciiBar(ratio)}</span><span class="lab-pct" data-pct>${Math.floor(ratio * 100)}%</span><span class="lab-phase ${state.phase}" data-phase="${state.phase}">${state.phase === 'rest' ? 'rest()' : 'focus()'}</span><span class="lab-left" data-left>${clock(state.left)}</span><span class="lab-round">round ${state.round}/${plan.rounds}</span>`;
+    return `<span class="lab-indent"></span><span class="lab-ascii ${state.phase}" data-ascii>${asciiBar(ratio)}</span><span class="lab-pct" data-pct>${Math.floor(ratio * 100)}%</span><span class="lab-phase ${state.phase}" data-phase="${state.phase}">${state.phase === 'rest' ? 'rest()' : 'focus()'}</span><span class="lab-left" title="현재 구간의 남은 시간" data-left>${clock(state.left)}</span><span class="lab-round">round ${state.round}/${plan.rounds}</span>`;
   }
   const seconds = elapsedSeconds(block);
-  return `<span class="lab-indent"></span><span class="lab-ascii loop" data-loop>${loopBar(seconds)}</span><span class="lab-iter">i = <b data-iter>${Math.floor(seconds / 60)}</b></span><span class="lab-left" data-elapsed>${hms(elapsedSeconds(block))}</span>`;
+  return `<span class="lab-indent"></span><span class="lab-ascii loop" data-loop>${loopBar(seconds)}</span><span class="lab-iter">i = <b data-iter>${Math.floor(seconds / 60)}</b></span><span class="lab-left" title="집중한 경과 시간 · 일시정지 시간 제외" data-elapsed>${hms(elapsedSeconds(block))}</span>`;
 }
 
 // 도는 블록 오른쪽 타이머: 남은 분만큼 은은한 부채꼴, 가장자리만 진한 선, 가운데 큰 숫자(Time Timer를 참고).
@@ -101,9 +101,9 @@ function dialStateRaw(block) {
   const plan = parsePomodoro(block.cond); const seconds = elapsedSeconds(block);
   if (plan) {
     const state = pomodoroState(plan, seconds);
-    return { minutes: state.left / 60, time: clock(state.left), label: state.phase === 'rest' ? 'rest' : 'focus', phaseText: `${state.phase === 'rest' ? '휴식' : '집중'} · round ${state.round}/${plan.rounds}`, tone: state.phase === 'rest' ? 'rest' : 'focus' };
+    return { minutes: state.left / 60, time: clock(state.left), label: state.phase === 'rest' ? 'rest' : 'focus', phaseText: `${state.phase === 'rest' ? '휴식' : '집중'} 남은 시간 · round ${state.round}/${plan.rounds}`, tone: state.phase === 'rest' ? 'rest' : 'focus' };
   }
-  return { minutes: (seconds / 60) % 60, time: hms(elapsedSeconds(block)), label: 'loop', phaseText: `반복 i = ${Math.floor(seconds / 60)}`, tone: 'loop' };
+  return { minutes: (seconds / 60) % 60, time: hms(elapsedSeconds(block)), label: 'loop', phaseText: `경과 시간 · i = ${Math.floor(seconds / 60)}분`, tone: 'loop' };
 }
 
 function dialHtml(block) {
@@ -178,15 +178,15 @@ function blockHtml(block, startLine, today) {
   const comment = running ? '' : commentFor(block, today);
   const paused = Boolean(block.pausedAt);
   const control = block.kind === 'while'
-    ? running ? `<button type="button" class="lab-run lab-pause" data-lab="${paused ? 'resume' : 'pause'}" data-id="${esc(block.id)}">${paused ? icon('play', 'resume') : icon('pause', 'pause')}</button><button type="button" class="lab-run lab-break" data-lab="break" data-id="${esc(block.id)}">${icon('stop', 'break')}</button>`
-      : `<button type="button" class="lab-run" data-lab="start" data-id="${esc(block.id)}">${icon('play', 'run')}</button>`
-    : `<button type="button" class="lab-run" data-lab="run-if" data-id="${esc(block.id)}">${icon('play', 'run')}</button>`;
+    ? running ? `<button type="button" class="lab-run lab-pause" data-lab="${paused ? 'resume' : 'pause'}" title="${paused ? '타이머 다시 시작' : '일시정지: 멈춘 시간은 집중 시간에서 제외해요'}" data-id="${esc(block.id)}">${paused ? icon('play', 'resume') : icon('pause', 'pause')}</button><button type="button" class="lab-run lab-break" data-lab="break" title="break: 타이머를 종료하고 집중 시간을 기록해요. 블록은 남겨요." data-id="${esc(block.id)}">${icon('stop', 'break')}</button>`
+      : `<button type="button" class="lab-run" data-lab="start" title="run: 집중 타이머 시작" aria-label="run: 집중 타이머 시작" data-id="${esc(block.id)}">${icon('play', 'run')}</button>`
+    : `<button type="button" class="lab-run" data-lab="run-if" title="run: 한 번 실행한 것으로 기록" aria-label="run: 한 번 실행한 것으로 기록" data-id="${esc(block.id)}">${icon('play', 'run')}</button>`;
   let number = startLine;
   const first = number;
   const line = (content, extra = '') => `<div class="lab-line${extra}"><span class="lab-gutter" aria-hidden="true">${number === first ? gutterMark(block, today) : ''}</span><span class="lab-no" aria-hidden="true">${number++}</span><div class="lab-code">${content}</div></div>`;
   const placeholder = block.kind === 'while' ? '지하철 타는 동안' : '밥 먹고 나면';
   const html = [`<section class="lab-block${running ? ' running' : ''}${block.pausedAt ? ' paused' : ''}${plan ? ' pomodoro' : ''}${block.id === freshId ? ' fresh' : ''}" data-kind="${block.kind}" data-id="${esc(block.id)}" aria-label="${block.kind} 블록"><div class="lab-block-lines">`,
-    line(`<span class="lab-kw">${block.kind}</span><span class="lab-punct">&nbsp;</span>${field(block, 'cond', placeholder)}<span class="lab-punct">:</span>${condHint(block)}<span class="lab-controls"><button type="button" class="lab-remove lab-done-btn" data-lab="done" data-id="${esc(block.id)}" title="다 했어요: 블록을 치우고 기록만 남겨요">${icon('check', 'done')}</button><button type="button" class="lab-remove" data-lab="remove" data-id="${esc(block.id)}" aria-label="블록 지우기" title="지우기">${icon('x', 'del')}</button>${control}</span>`),
+    line(`<span class="lab-kw">${block.kind}</span><span class="lab-punct">&nbsp;</span>${field(block, 'cond', placeholder)}<span class="lab-punct">:</span>${condHint(block)}<span class="lab-controls"><button type="button" class="lab-remove lab-done-btn" data-lab="done" data-id="${esc(block.id)}" title="done: 블록을 완료하고 편집기에서 치워요. 실행 중이면 시간을 기록하고 OUTPUT에 남겨요.">${icon('check', 'done')}</button><button type="button" class="lab-remove" data-lab="remove" data-id="${esc(block.id)}" aria-label="블록 지우기" title="지우기">${icon('x', 'del')}</button>${control}</span>`),
     line(`<span class="lab-indent"></span>${bodyHtml(block, today)}`, ' lab-body-line'),
     ...(block.extra || []).map((_, index) => line(`<span class="lab-indent"></span>${extraHtml(block, index, today)}`, ' lab-body-line lab-extra-line')),
     running ? line(progressHtml(block), ' lab-progress') : '',
@@ -241,7 +241,7 @@ function nowPanelHtml(block, compact = false, extra = '') {
     <div class="lab-now-info">
       <div class="lab-now-code"><span class="lab-kw">while</span> <span class="lab-cond${plan || block.untilAt ? ' lab-num' : ''}">${esc(block.cond || '…')}</span><span class="lab-punct">:</span> <span class="lab-now-body">${esc(bodyLabel(block))}</span></div>
       <div class="lab-now-state"><span class="lab-now-phase" data-now-phase>${dial.phaseText}</span><span class="lab-now-detail">${detail}</span></div>
-      <div class="lab-now-actions"><button type="button" class="lab-run lab-pause" data-lab="${block.pausedAt ? 'resume' : 'pause'}" data-id="${esc(block.id)}">${block.pausedAt ? icon('play', 'resume') : icon('pause', 'pause')}</button><button type="button" class="lab-run lab-break" data-lab="break" data-id="${esc(block.id)}">${icon('stop', 'break')}</button><span class="lab-now-since">${hhmm(block.runningSince)}부터</span></div>
+      <div class="lab-now-actions"><button type="button" class="lab-run lab-pause" data-lab="${block.pausedAt ? 'resume' : 'pause'}" data-id="${esc(block.id)}">${block.pausedAt ? icon('play', 'resume') : icon('pause', 'pause')}</button><button type="button" class="lab-run lab-break" data-lab="break" title="break: 타이머를 종료하고 집중 시간을 기록해요. 블록은 남겨요." data-id="${esc(block.id)}">${icon('stop', 'break')}</button><span class="lab-now-since">${hhmm(block.runningSince)}부터</span></div>
       ${extra}
     </div>
   </section>`;
@@ -304,7 +304,7 @@ export function renderLab() {
   }).join('') + blankLine(live.length);
   const runningCount = liveBlocks(data).filter(block => block.runningSince).length;
   main.className = 'database-page lab-page';
-  main.innerHTML = `<header class="page-header"><h1 class="page-title">집중 루프</h1></header>
+  main.innerHTML = `<header class="page-header"><h1 class="page-title">집중 루프</h1><p class="page-description">run: 시작·실행 기록 · break: 시간 기록 후 종료 · done: 블록 완료 후 OUTPUT에 보관</p></header>
     <div class="lab-editor">
       <div class="lab-tabbar"><span class="lab-file"><span class="lab-file-dot" aria-hidden="true"></span>lab.py</span><span class="lab-running-count">${runningCount ? `<span class="lab-running-dot" aria-hidden="true"></span>${runningCount}개 실행 중` : ''}</span>${nativeBridge() ? '<button type="button" class="lab-mini-open" data-lab="open-mini" title="다른 앱 위에 늘 떠 있는 작은 타이머 창">⧉ 작은 창</button>' : ''}</div>
       <div class="lab-crumbs" data-crumbs>${crumbsHtml()}</div>

@@ -7540,3 +7540,41 @@ main.essays-page {
 .essay-editor .question.drop-after::after {
   bottom: -9px;
 }
+
+/* 자주 보는 기록을 먼저 볼 수 있게 상단 요약을 작게 유지한다. */
+.goal-board { display: block; margin-bottom: 16px; }
+.goal-board-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; color: var(--text-2); font-size: 12px; }
+.goal-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.goal-columns[hidden] { display: none; }
+.goal-board[data-collapsed] .goal-board-toolbar { margin-bottom: 0; }
+.goal-col { padding: 6px 10px 8px; }
+.goal-col h3 { margin-top: 0; margin-bottom: 4px; }
+.gb-item { padding-top: 2px; padding-bottom: 2px; }
+.gb-empty { margin: 6px 0; }
+.board:has(.closed-interest-board) { grid-template-columns: repeat(7, minmax(168px, 1fr)); }
+.closed-interest-board { grid-column: 1 / -1; grid-row: 2; }
+.closed-interest-board .board-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.study-layout { gap: 18px; }
+.study-side { align-items: start; }
+.study-side .study-panel { padding: 12px 14px; }
+.study-side .study-panel-head { margin-bottom: 9px; }
+.study-record { column-gap: 16px; }
+.study-record > .grass-scroll { max-width: 440px; }
+.study-record > .grass-legend { max-width: 432px; }
+.study-books.is-empty .study-panel-empty { font-size: 12px; line-height: 1.5; }
+.question-top-count { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; padding: 7px 0; background: var(--surface); font-size: 13px; font-variant-numeric: tabular-nums; }
+.question-top-count .over { color: var(--danger); font-weight: 650; }
+.count-basis { color: var(--text-2); font-size: 12px; }
+.essay-company-search { width: 100%; margin-bottom: 12px; }
+.essay-company-search input { min-width: 0; width: 100%; }
+.essay-written { flex: none; font-size: 11px; color: var(--text-2); }
+.essay-question-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.essay-question-nav .ghost-button { min-height: 28px; padding: 3px 9px; font-size: 12px; }
+.question { scroll-margin-top: 12px; }
+:root:not([data-theme="light"]) { --text-2: rgb(var(--fg) / .74); --text-3: rgb(var(--fg) / .60); }
+:root:not([data-theme="light"]) :is(.study-panel-head h2, .gb-col h3, .essay-group-title) { color: var(--text-2); }
+:root:not([data-theme="light"]) :is(.essay-file-add, .study-text-button, .gb-add, .text-button):not(:disabled) { color: var(--text-2); }
+:root:not([data-theme="light"]) .essay-file-add { border-color: var(--border-strong); background: var(--surface-2); }
+:root:not([data-theme="light"]) .lab-hint { opacity: 1; }
+button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 700px) { .goal-columns { grid-template-columns: 1fr; } }

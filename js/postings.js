@@ -1,21 +1,21 @@
 // 지원 현황: 표·보드·요약
 import { pendingCalendarPostings } from './calendar.js';
 import { $, main } from './dom.js';
-import { employmentOptions, essayToQuestions, groupFor, interestStatuses, nextRelevant, passedDocumentStatuses, statusOptions, statusTag } from './model.js';
+import { employmentOptions, essayToQuestions, groupFor, postingGroup, interestStatuses, nextRelevant, passedDocumentStatuses, statusOptions, statusTag } from './model.js';
 import { goalStripHtml } from './goals.js';
 import { data, selectedId, view } from './state.js';
 import { persist } from './store.js';
 import { reducedMotion } from './ui.js';
 import { dDay, escapeHtml, formatDate, icon, optionsHtml, th, todayKey, uid, validUrl } from './util.js';
 
-// 일정 칸: 날짜 + 종류 배지. 상태와 같은 말(예: '2차 면접 예정' + '2차 면접')은 되풀이하지 않고 '일정'으로 줄인다.
+// 일정 칸: 날짜 + 종류 배지(다음 일정에 적은 이름 그대로, 예: '필기').
 // 지난 날짜는 흐리게 하고, 배지에 '마감됨'·'… 지남'을 붙여 앞으로의 일정과 헷갈리지 않게 한다.
 // 앞으로의 일정은 맨 앞 고정 칸에 D-day를 붙인다(사흘 안이면 강조). 끝난 공고·지난 일정은 칸만 비워 날짜 줄을 맞춘다.
 function scheduleHtml(item, schedule) {
   if (!schedule) return '';
   const deadline = schedule.label === '접수 마감';
   const past = schedule.date < todayKey();
-  const kind = deadline ? (past ? '마감됨' : '마감') : `${item.status.includes(schedule.label) ? '일정' : schedule.label}${past ? ' 지남' : ''}`;
+  const kind = deadline ? (past ? '마감됨' : '마감') : `${schedule.label}${past ? ' 지남' : ''}`;
   const left = groupFor(item) === 'done' ? { text: '' } : dDay(schedule.date);
   return `<span class="schedule${past ? ' past' : ''}"><span class="date-dday${left.soon ? ' soon' : ''}">${left.text}</span><span class="date-main">${escapeHtml(formatDate(schedule.date))}${schedule.time ? ` ${escapeHtml(schedule.time)}` : ''}</span><span class="date-kind${deadline ? '' : ' next'}">${escapeHtml(kind)}</span></span>`;
 }
@@ -28,15 +28,13 @@ try { postingLayout = localStorage.getItem('postingLayout') === 'board' ? 'board
 
 export const collapsed = new Set();
 
-// 관심·작성 중에서 마감이 지난 공고는 아래로 내린다. 지원할 수 있는 공고가 먼저 보이게.
+// 마감 지난 관심 공고는 별도 화면 그룹으로 나누고, 각 그룹 안에서는 일정순으로 보여 준다.
 function sortedGroup(group, items) {
-  const today = todayKey();
-  const closed = item => group === 'interest' && Boolean(item.deadline) && item.deadline < today;
-  return items.filter(item => groupFor(item) === group).sort((a, b) => {
+  return items.filter(item => postingGroup(item) === group).sort((a, b) => {
     const aDate = `${nextRelevant(a)?.date || '9999-12-31'} ${nextRelevant(a)?.time || '23:59'}`;
     const bDate = `${nextRelevant(b)?.date || '9999-12-31'} ${nextRelevant(b)?.time || '23:59'}`;
     if (group === 'done') return (b.updatedAt || '').localeCompare(a.updatedAt || '');
-    return Number(closed(a)) - Number(closed(b)) || aDate.localeCompare(bDate) || a.organization.localeCompare(b.organization, 'ko');
+    return aDate.localeCompare(bDate) || a.organization.localeCompare(b.organization, 'ko');
   });
 }
 
@@ -181,16 +179,18 @@ function boardCard(item, showStatus = true) {
 
 function boardHtml() {
   const items = searchedPostings();
-  return boardColumns.map(column => {
+  const columns = boardColumns.map(column => {
     const members = sortedGroup(groupFor({ status: column.statuses[0] }), items.filter(item => column.statuses.includes(item.status)));
     return `<section class="board-column" data-column="${column.key}" style="--c: var(--c-${column.color})" aria-label="${column.title}"><header class="board-head"><span class="tag tag-${column.color}">${column.title}</span><span class="group-count">${members.length}</span></header><div class="board-cards">${members.map(item => boardCard(item, column.statuses.length > 1)).join('') || '<div class="board-empty">여기로 끌어다 놓기</div>'}</div></section>`;
   }).join('');
+  const closed = sortedGroup('closed-interest', items);
+  return columns + (closed.length ? `<section class="board-column closed-interest-board" aria-label="마감 지난 관심 공고"><header class="board-head"><span class="tag tag-gray">마감 지난 관심 공고</span><span class="group-count">${closed.length}</span></header><div class="board-cards">${closed.map(item => boardCard(item)).join('')}</div></section>` : '');
 }
 
 function postingResults() {
   const items = searchedPostings();
   let body = '';
-  for (const [group, title, color] of [['active', '진행 중', 'blue'], ['interest', '관심 · 작성 중', 'yellow'], ['done', '종료', 'gray']]) {
+  for (const [group, title, color] of [['active', '진행 중', 'blue'], ['interest', '관심 · 작성 중', 'yellow'], ['done', '종료', 'gray'], ['closed-interest', '마감 지난 관심 공고', 'gray']]) {
     const members = sortedGroup(group, items);
     if (!members.length) continue;
     if (body) body += '<tr class="group-gap" aria-hidden="true"><td colspan="7"></td></tr>';

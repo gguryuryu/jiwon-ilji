@@ -152,6 +152,13 @@ function countHtml(question, list) {
   return `<span class="${limit && withSpaces > limit ? 'over' : ''}">공백 포함 <strong>${withSpaces.toLocaleString()}</strong>자</span><span>공백 제외 ${withoutSpaces.toLocaleString()}자</span>`;
 }
 
+function topCountHtml(question) {
+  const count = charCount(question.answer).withSpaces;
+  const limit = Number(question.limit) || 0;
+  const excess = count - limit;
+  return `<span class="${limit && excess > 0 ? 'over' : ''}">${count.toLocaleString()}${limit ? ` / ${limit.toLocaleString()}` : ''}자${limit && excess > 0 ? ` · ${excess.toLocaleString()}자 초과` : ''}</span><span class="count-basis">공백 포함</span>`;
+}
+
 function questionHtml(question, index, list) {
   const qid = escapeHtml(question.id);
   const interview = list === 'interviewQuestions';
@@ -162,6 +169,7 @@ function questionHtml(question, index, list) {
     <div class="question-head">${interview ? '<span class="question-index">Q</span>' : `<span class="question-index" data-drag-handle title="끌어서 순서 바꾸기">${index + 1}</span>`}
       <textarea class="question-title" rows="1" placeholder="${interview ? '예상 질문 (예: 우리 회사에 지원한 이유는?)' : '문항을 적어 주세요 (예: 지원 동기와 입사 후 포부)'}" aria-label="${name}">${escapeHtml(question.title)}</textarea>
       <button type="button" class="icon-button question-delete" data-action="delete-question" data-qid="${qid}" aria-label="${name} 삭제">×</button></div>
+    ${interview ? '' : `<div class="question-top-count" title="공백과 줄바꿈을 포함한 글자 수">${topCountHtml(question)}</div>`}
     <textarea class="question-answer" rows="${interview ? 3 : 5}" placeholder="${interview ? '답변을 말하듯이 적어 보세요' : '답변을 작성하세요'}" aria-label="${name} 답변">${escapeHtml(question.answer)}</textarea>
     <div class="question-foot">
       <div class="linked-experiences">${linked.map(experience => `<span class="experience-chip"><button type="button" data-action="open-experience" data-id="${escapeHtml(experience.id)}">${escapeHtml(experience.name)}</button><button type="button" class="chip-remove" data-action="unlink-experience" data-qid="${qid}" data-id="${escapeHtml(experience.id)}" aria-label="${escapeHtml(experience.name)} 연결 해제">×</button></span>`).join('')}${available.length ? `<select class="experience-picker" data-qid="${qid}" aria-label="${name}에 경험 연결"><option value="">+ 경험 연결</option>${available.map(experience => `<option value="${escapeHtml(experience.id)}">${escapeHtml(experience.name)}</option>`).join('')}</select>` : ''}</div>
@@ -184,6 +192,7 @@ export function renderQuestions(item, list = 'questions') {
     $('#quick-questions').innerHTML = left.length ? `<span class="quick-label">자주 나오는 질문</span>${left.map(title => `<button type="button" class="quick-question" data-action="add-question" data-list="interviewQuestions" data-title="${escapeHtml(title)}">${icon('plus')}${escapeHtml(title)}</button>`).join('')}` : '';
   }
   refreshDocTabs(item);
+  if (list === 'questions') main.dispatchEvent(new CustomEvent('essay-questions-rendered'));
 }
 
 export function wireQuestions(item, list) {
@@ -197,6 +206,9 @@ export function wireQuestions(item, list) {
     else return;
     if (event.target.tagName === 'TEXTAREA') autoGrow(event.target);
     event.target.closest('.question').querySelector('.char-count').innerHTML = countHtml(question, list);
+    const topCount = event.target.closest('.question').querySelector('.question-top-count');
+    if (topCount) topCount.innerHTML = topCountHtml(question);
+    main.dispatchEvent(new CustomEvent('essay-progress-changed'));
     item.updatedAt = new Date().toISOString();
     scheduleSave(); peekEdited();
   });

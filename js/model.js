@@ -27,6 +27,9 @@ export const statusTag = status => `tag tag-${statusColor(status)}`;
 
 export const groupFor = item => doneStatuses.has(item.status) ? 'done' : interestStatuses.has(item.status) ? 'interest' : 'active';
 
+// 화면에서만 지난 관심 공고를 구분한다. 저장된 진행 상태는 바꾸지 않는다.
+export const postingGroup = (item, today = todayKey()) => groupFor(item) === 'interest' && item.deadline && item.deadline < today ? 'closed-interest' : groupFor(item);
+
 const statusClass = item => item.status === '최종 합격' ? 'passed' : groupFor(item);
 
 // 지난 일정의 결과를 남길 때 '통과'로 옮겨 갈 다음 진행 상태

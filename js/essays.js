@@ -12,6 +12,7 @@ import { reducedMotion, showToast } from './ui.js';
 import { data, selectedId, setRoute, view } from './state.js';
 import { copyText, dDay, escapeHtml as esc, formatDate, icon } from './util.js';
 
+let companySearch = '';
 let lastPicked = ''; // 다른 탭에 다녀와도 보던 기업으로 돌아온다.
 
 // 마감 칸: 쓸 곳은 D-day(사흘 안이면 강조), 나머지는 날짜
@@ -29,13 +30,16 @@ function rowHtml(item, group, current) {
   return `<button type="button" class="essay-item${active ? ' active' : ''}" data-id="${esc(item.id)}"${active ? ' aria-current="true"' : ''} title="${esc([item.organization, item.role, item.status].filter(Boolean).join(' · '))}">
     <span class="essay-dot" style="--c: var(--c-${statusColor(item.status)})" aria-label="${esc(item.status)}"></span>
     <span class="essay-org">${item.organization ? esc(item.organization) : '<span class="placeholder">이름 없음</span>'}</span>
+    <span class="essay-written" title="답변을 쓴 문항 / 전체 문항">${item.questions?.length ? `${item.questions.filter(question => question.answer?.trim()).length}/${item.questions.length}` : '미작성'}</span>
     <span class="essay-deadline">${deadlineCell(item, group)}</span>
   </button>`;
 }
 
 function listHtml(current) {
-  return essayGroups(data.postings).map(group => `<div class="essay-group"><div class="essay-group-title">${group.title}<span>${group.items.length}</span></div>
-    ${group.items.map(item => rowHtml(item, group.key, current)).join('')}</div>`).join('');
+  const query = companySearch.trim().toLocaleLowerCase();
+  const items = data.postings.filter(item => !query || [item.organization, item.role].some(text => (text || '').toLocaleLowerCase().includes(query)));
+  return essayGroups(items).map(group => `<div class="essay-group"><div class="essay-group-title">${group.title}<span>${group.items.length}</span></div>
+    ${group.items.map(item => rowHtml(item, group.key, current)).join('')}</div>`).join('') || '<p class="faint">검색 결과가 없어요.</p>';
 }
 
 function editorHtml(item) {
@@ -46,6 +50,7 @@ function editorHtml(item) {
     </div>
     <div class="essay-doc-meta">${[item.role, deadline].filter(Boolean).map(text => `<span>${esc(text)}</span>`).join('')}<span class="${statusTag(item.status)}">${esc(item.status)}</span></div>
     <div class="essay-files" id="essay-files">${filesHtml(item)}</div>
+    <nav class="essay-question-nav" aria-label="문항 번호로 이동"></nav>
     <div class="question-list" id="questions" data-list="questions"></div>
     <button type="button" class="ghost-button add-question" data-action="add-question" data-list="questions">${icon('plus')}문항 추가</button>`;
 }
@@ -70,14 +75,41 @@ export function renderEssays() {
   const listScroll = main.querySelector('.essay-side')?.scrollTop || 0;
   main.innerHTML = `${header}
     <div class="essay-layout">
-      <nav class="essay-side" aria-label="기업 목록">${listHtml(current)}</nav>
+      <nav class="essay-side" aria-label="기업 목록"><label class="search-box essay-company-search">${icon('search')}<input type="search" id="essay-company-search" placeholder="기업·직무 검색" aria-label="자소서 기업·직무 검색" value="${esc(companySearch)}"></label><div class="essay-company-results">${listHtml(current)}</div></nav>
       <section class="essay-editor" aria-label="${esc(current.organization)} 자소서">${editorHtml(current)}</section>
     </div>`;
   main.querySelector('.essay-side').scrollTop = listScroll;
   current.questions ||= [];
   renderQuestions(current, 'questions');
   wireQuestions(current, 'questions');
+  main.querySelector('#essay-company-search').addEventListener('input', event => {
+    companySearch = event.target.value;
+    main.querySelector('.essay-company-results').innerHTML = listHtml(current);
+  });
 }
+
+function refreshQuestionNav() {
+  if (view !== 'essays') return;
+  const nav = main.querySelector('.essay-question-nav'); if (!nav) return;
+  const current = data.postings.find(item => item.id === selectedId);
+  nav.innerHTML = (current?.questions || []).map((question, index) => `<button type="button" class="ghost-button" data-question-jump="${esc(question.id)}" title="${esc(question.title || `${index + 1}번 문항`)}">${index + 1}번</button>`).join('');
+}
+main.addEventListener('essay-questions-rendered', refreshQuestionNav);
+main.addEventListener('essay-questions-rendered', refreshCompanyProgress);
+main.addEventListener('essay-progress-changed', refreshCompanyProgress);
+function refreshCompanyProgress() {
+  if (view !== 'essays') return;
+  const current = data.postings.find(item => item.id === selectedId);
+  const results = main.querySelector('.essay-company-results');
+  if (results) results.innerHTML = listHtml(current);
+}
+main.addEventListener('click', event => {
+  if (view !== 'essays') return;
+  const jump = event.target.closest('[data-question-jump]'); if (!jump) return;
+  const question = main.querySelector(`.question[data-qid="${CSS.escape(jump.dataset.questionJump)}"]`);
+  question?.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth', block: 'start' });
+  question?.querySelector('.question-answer')?.focus({ preventScroll: true });
+});
 
 // 기업을 누르면 오른쪽만 그 기업으로 바꾼다. 기업마다 기록을 쌓지 않는다.
 main.addEventListener('click', event => {
