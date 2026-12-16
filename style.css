@@ -7622,3 +7622,6 @@ button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allo
 :root[data-theme="light"] .calendar-event.google .event-kind { color: #2b7a6c; }
 :root[data-theme="light"] .calendar-event.alio .event-kind { color: #b4532a; }
 :root[data-theme="light"] .calendar-event.external .event-kind { color: #96701e; }
+
+/* 서류 통과율 옆의 곳 수(통과/결과 나온 곳): 비율이 몇 곳으로 계산됐는지 함께 보여 준다. */
+.pipeline-rate-count { margin-left: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }
