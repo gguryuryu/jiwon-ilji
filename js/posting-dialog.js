@@ -84,7 +84,7 @@ async function loadPostingPreview() {
   message.textContent = '공고를 읽고 있어요…'; $('#preview-button').disabled = true;
   form.elements.url.setAttribute('aria-busy', 'true');
   try {
-    const response = await fetch(`/api/preview?url=${encodeURIComponent(url)}`); const result = await response.json();
+    const response = await fetch(`/api/preview?url=${encodeURIComponent(url)}`, { headers: { 'X-Jiwon-Ilji': '1' } }); const result = await response.json();
     if (request !== postingPreviewRequest || !postingDialog.open) return;
     if (!response.ok) throw new Error(result.error || '정보를 읽지 못했습니다.');
     for (const name of ['organization', 'role', 'originalTitle', 'deadline', 'deadlineTime', 'employmentType']) {

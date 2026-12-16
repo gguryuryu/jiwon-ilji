@@ -39,7 +39,7 @@ function eventFieldsHtml(fields) {
 
 export async function readEventFields(event) {
   if (eventFieldCache.has(event.id)) return eventFieldCache.get(event.id);
-  const response = await fetch('/api/event-fields', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: event.title, description: event.description || '', date: event.date, endDate: event.endDate || '', time: event.time || '', url: event.url || '' }) });
+  const response = await fetch('/api/event-fields', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jiwon-Ilji': '1' }, body: JSON.stringify({ title: event.title, description: event.description || '', date: event.date, endDate: event.endDate || '', time: event.time || '', url: event.url || '' }) });
   const fields = await response.json();
   if (!response.ok) throw new Error(fields.error || '공고 정보를 읽지 못했습니다.');
   eventFieldCache.set(event.id, fields);

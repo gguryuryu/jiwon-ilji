@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,6 +105,21 @@ test('서버: 화면 파일, 저장 충돌, 경로·호스트 차단, 중복 실
     assert.deepEqual(await readdir(join(dataDir, 'files')), []);
   });
 
+  await t.test('공고 읽기(서버가 바깥 사이트에 접속하는 요청)는 앱 화면의 요청만 받는다', async () => {
+    const event = { title: '한국전력공사 신입 채용', description: '', date: '2026-12-20' };
+    assert.equal((await request('/api/event-fields', { method: 'POST', body: event, headers: { 'content-type': 'text/plain' } })).status, 403);
+    assert.equal((await request('/api/event-fields', { method: 'POST', body: event, headers: { 'x-jiwon-ilji': '1', origin: 'https://evil.example' } })).status, 403);
+    assert.equal((await request('/api/event-fields', { method: 'POST', body: event, headers: { 'x-jiwon-ilji': '1' } })).status, 200);
+    assert.equal((await request('/api/preview?url=https%3A%2F%2Fexample.com')).status, 403);
+  });
+
+  await t.test('기록이 5MB를 넘어도 저장된다', async () => {
+    const current = JSON.parse((await request('/api/data')).text);
+    const big = { ...current, postings: [{ id: 'big', organization: 'A', memo: '가'.repeat(3_000_000) }] };
+    const saved = await request('/api/data', { method: 'PUT', body: big });
+    assert.equal(saved.status, 200, saved.text);
+  });
+
   await t.test('이미 켜져 있으면 두 번째 실행은 안내만 하고 정상 종료한다', async () => {
     const second = startServer(dataDir);
     assert.equal(await second.exited, 0);
@@ -149,4 +164,41 @@ test('앱 창 모드(--exit-when-closed): 창을 닫거나 신호가 끊기면 �
     await new Promise(resolve => setTimeout(resolve, 400));
     assert.equal((await request('/api/data', { to: at })).status, 200);
   });
+});
+
+test('자동 백업: 덮어쓰기 전 파일을 backups/ 에 남기고, 최근 것과 날짜별 하나만 남겨 정리한다', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
+  const at = port + 100;
+  const backups = join(dataDir, 'backups');
+  // 40일 전부터 어제까지 하루 두 개씩 있던 백업
+  const pad = number => String(number).padStart(2, '0');
+  const dayOf = ago => { const date = new Date(); date.setDate(date.getDate() - ago); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; };
+  await mkdir(backups, { recursive: true });
+  for (let ago = 1; ago <= 40; ago++) for (const time of ['010000', '020000']) await writeFile(join(backups, `job-search-${dayOf(ago)}_${time}.json`), '{}');
+  await writeFile(join(backups, 'my-note.txt'), '사용자가 둔 파일');
+  const server = startServer(dataDir, { at, env: { JIWON_BACKUP_MS: '0' } });
+  t.after(async () => { server.child.kill(); await server.exited; await rm(dataDir, { recursive: true, force: true }); });
+  await waitForServer(at);
+
+  const empty = JSON.parse((await request('/api/data', { to: at })).text);
+  const save = async (revision, organization) => {
+    const response = await request('/api/data', { to: at, method: 'PUT', body: { ...empty, revision, postings: [{ id: 'p', organization }] } });
+    assert.equal(response.status, 200, response.text);
+  };
+  await save(0, '첫 저장');
+  await save(1, '두 번째');
+  await save(2, '세 번째');
+
+  const names = (await readdir(backups)).sort();
+  const today = names.filter(name => name.startsWith(`job-search-${dayOf(0)}_`));
+  assert.equal(today.length, 2, '파일이 있던 두 번의 저장 전에 하나씩 남긴다');
+  const contents = await Promise.all(today.map(name => readFile(join(backups, name), 'utf8').then(JSON.parse)));
+  assert.deepEqual(contents.map(item => item.postings[0].organization).sort(), ['두 번째', '첫 저장']);
+  assert.ok(names.includes('my-note.txt'), '백업이 아닌 파일은 건드리지 않는다');
+  // 최근 12개(오늘 2개 + 1~5일 전 10개)는 모두, 6~30일 전은 날짜마다 마지막 하나, 31일보다 오래된 것은 지운다.
+  for (let ago = 1; ago <= 40; ago++) {
+    const has = time => names.includes(`job-search-${dayOf(ago)}_${time}.json`);
+    assert.equal(has('020000'), ago <= 30, `${ago}일 전 마지막 백업`);
+    assert.equal(has('010000'), ago <= 5, `${ago}일 전 첫 백업`);
+  }
 });
