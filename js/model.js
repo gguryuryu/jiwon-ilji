@@ -68,6 +68,16 @@ const postingPattern = /(?:^|\n)\s*(?:직무|직무명|모집\s*분야|고용\s*
 
 export const isPostingEvent = event => event.source === 'local' || postingPattern.test(event.description || '') || Boolean(validUrl(event.url));
 
+// 달력 칸에서 점 색만 보고 범례를 찾지 않아도 되게, 회사 이름 앞에 일정 종류를 짧게 붙인다.
+// 내 공고: 접수 마감은 '마감', 다음 일정은 이름에서 면접·필기·발표를 골라 쓰고(모르면 '일정'). 아직 담지 않은 공고는 '공고'. 개인 일정은 붙이지 않는다.
+export function calendarKindText(event) {
+  if (!isPostingEvent(event)) return '';
+  if (event.source !== 'local') return '공고';
+  if (event.kind !== 'next') return '마감';
+  const label = String(event.kindLabel || '');
+  return /면접/.test(label) ? '면접' : /필기|시험|인적성|NCS|논술/i.test(label) ? '필기' : /결과|발표/.test(label) ? '발표' : '일정';
+}
+
 // 캘린더에 00:00으로 들어간 공고 일정은 대부분 '마감시각 미공개'다.
 export const shownTime = event => event.time && !(event.time === '00:00' && event.source !== 'local') ? event.time : '';
 

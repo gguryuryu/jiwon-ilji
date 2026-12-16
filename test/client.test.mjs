@@ -250,3 +250,15 @@ test('이번 주 할 일: D-7까지의 지원 전 마감과 진행 중 일정만
   assert.equal(weekAgenda([posting('새해 마감', '관심', { deadline: '2027-01-03' })], '2026-12-27').length, 1);
   assert.equal(weekAgenda([posting('새해 마감', '관심', { deadline: '2027-01-04' })], '2026-12-27').length, 0);
 });
+
+test('달력 일정 종류 글자: 마감·면접·필기·발표·공고, 개인 일정은 없음', async () => {
+  const { calendarKindText } = await import('../js/model.js');
+  const local = (kind, kindLabel = '') => ({ source: 'local', kind, kindLabel, title: 'A', description: '' });
+  assert.equal(calendarKindText(local('deadline', '접수 마감')), '마감');
+  assert.equal(calendarKindText(local('next', '1차 면접')), '면접');
+  assert.equal(calendarKindText(local('next', 'NCS 필기시험')), '필기');
+  assert.equal(calendarKindText(local('next', '서류 결과')), '발표');
+  assert.equal(calendarKindText(local('next', '')), '일정');
+  assert.equal(calendarKindText({ source: 'google', title: 'B 채용', description: '마감: 12월 20일', url: '' }), '공고');
+  assert.equal(calendarKindText({ source: 'google', title: '교대 근무', description: '', url: '' }), '', '개인 일정');
+});

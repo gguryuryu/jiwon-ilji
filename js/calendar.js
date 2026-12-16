@@ -2,7 +2,7 @@
 import { $, calendarDialog, main } from './dom.js';
 import { eventFieldCache, readEventFields } from './event-dialog.js';
 import { parseIcs } from './ics.js';
-import { groupFor, isPostingEvent, shownTime } from './model.js';
+import { calendarKindText, groupFor, isPostingEvent, shownTime } from './model.js';
 import { data, view } from './state.js';
 import { persist } from './store.js';
 import { reducedMotion, safeRender, showToast } from './ui.js';
@@ -56,7 +56,8 @@ export const eventKindLabel = event => event.kindLabel || (!isPostingEvent(event
 
 function calendarEventHtml(event, key) {
   const time = shownTime(event);
-  return `<button type="button" class="calendar-event ${eventClass(event)}" data-action="open-event" data-id="${escapeHtml(event.id)}" title="${escapeHtml(`${time ? `${time} ` : ''}${event.title}`)}" aria-label="${escapeHtml(`${formatDate(key)} ${time} ${event.title}`)}"><span class="dot" aria-hidden="true"></span><span class="label">${escapeHtml(eventShort(event))}</span>${time ? `<span class="event-time">${escapeHtml(time)}</span>` : ''}</button>`;
+  const kind = calendarKindText(event);
+  return `<button type="button" class="calendar-event ${eventClass(event)}" data-action="open-event" data-id="${escapeHtml(event.id)}" title="${escapeHtml(`${time ? `${time} ` : ''}${event.title}`)}" aria-label="${escapeHtml(`${formatDate(key)} ${time} ${event.title}`)}"><span class="dot" aria-hidden="true"></span>${kind ? `<span class="event-kind" aria-hidden="true">${kind}</span>` : ''}<span class="label">${escapeHtml(eventShort(event))}</span>${time ? `<span class="event-time">${escapeHtml(time)}</span>` : ''}</button>`;
 }
 
 function calendarStatusText() {
