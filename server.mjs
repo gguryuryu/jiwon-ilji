@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { readFile, writeFile, rename, mkdir, rm, readdir } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, rm, readdir, copyFile } from 'node:fs/promises';
 import { basename, dirname, join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lookup } from 'node:dns/promises';
@@ -69,9 +69,63 @@ function saveData(value) {
     const currentRevision = current.revision || 0;
     if ((value.revision || 0) !== currentRevision) throw new ConflictError(current);
     const next = { ...value, revision: currentRevision + 1 };
+    await backupData();
     await writeAtomic(dataPath, JSON.stringify(next, null, 2));
     return next.revision;
   });
+}
+
+// ---------- 자동 백업 ----------
+// 저장으로 덮어쓰기 전에 지금 파일을 backups/ 에 복사해 둔다. 잘못된 저장 한 번으로 기록이 통째로 사라지지 않게 한다.
+// 글을 쓰는 동안에는 저장이 자주 일어나므로 backupMs(기본 10분)에 한 번만 남긴다.
+// 최근 backupKeep개(기본 12개, 약 2시간 분량)와, 그보다 오래된 것은 날짜마다 마지막 하나씩 backupDays일(기본 30일) 동안 둔다.
+const backupDir = join(dirname(dataPath), 'backups');
+const backupMs = Number(process.env.JIWON_BACKUP_MS ?? 600_000);
+const backupKeep = 12;
+const backupDays = 30;
+const backupPattern = /^job-search-(\d{4}-\d{2}-\d{2})_(\d{6})(?:-\d+)?\.json$/;
+let lastBackupAt = null;
+
+const pad = number => String(number).padStart(2, '0');
+function backupName(date) {
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `job-search-${day}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.json`;
+}
+
+async function backupNames() {
+  return (await readdir(backupDir).catch(() => [])).filter(name => backupPattern.test(name)).sort();
+}
+
+function backupsToRemove(names, today = new Date()) {
+  const sorted = [...names].sort();
+  const keep = new Set(sorted.slice(-backupKeep));
+  const oldest = new Date(today); oldest.setDate(oldest.getDate() - backupDays);
+  const oldestDay = backupName(oldest).match(backupPattern)[1];
+  const lastOfDay = new Map();
+  for (const name of sorted) lastOfDay.set(name.match(backupPattern)[1], name);
+  for (const [day, name] of lastOfDay) if (day >= oldestDay) keep.add(name);
+  return sorted.filter(name => !keep.has(name));
+}
+
+// 백업이 실패해도 저장은 계속한다(백업 때문에 기록을 못 남기면 안 된다).
+async function backupData() {
+  try {
+    const now = new Date();
+    if (lastBackupAt === null) {
+      const latest = (await backupNames()).at(-1)?.match(backupPattern);
+      lastBackupAt = latest ? new Date(`${latest[1]}T${latest[2].slice(0, 2)}:${latest[2].slice(2, 4)}:${latest[2].slice(4)}`).getTime() : 0;
+    }
+    if (now.getTime() - lastBackupAt < backupMs) return;
+    await mkdir(backupDir, { recursive: true });
+    const names = await backupNames();
+    let name = backupName(now);
+    for (let index = 2; names.includes(name); index++) name = backupName(now).replace('.json', `-${index}.json`);
+    await copyFile(dataPath, join(backupDir, name));
+    lastBackupAt = now.getTime();
+    for (const old of backupsToRemove([...names, name], now)) await rm(join(backupDir, old), { force: true });
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error(`자동 백업을 남기지 못했어요: ${error.message}`);
+  }
 }
 
 // 구글 캘린더 비공개 iCal 주소는 비밀번호처럼 다뤄야 하므로 백업 파일(job-search.json)과 분리해 둔다.
@@ -118,12 +172,13 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-async function readBody(request) {
+// 기록 전체를 한 번에 저장하므로 기록이 커져도 저장이 막히지 않게 넉넉히 받는다(다른 요청은 작다).
+async function readBody(request, limit = 5_000_000) {
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 5_000_000) throw new Error('파일 크기가 너무 큽니다.');
+    if (size > limit) throw Object.assign(new Error('저장할 내용이 너무 큽니다.'), { status: 413 });
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -336,9 +391,10 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === '/api/ping' && request.method === 'POST') return presence(request, response, 'ping');
     if (url.pathname === '/api/bye' && request.method === 'POST') return presence(request, response, 'bye');
     if (url.pathname === '/api/data' && request.method === 'PUT') {
-      try { return sendJson(response, 200, { saved: true, revision: await saveData(await readBody(request)) }); }
+      try { return sendJson(response, 200, { saved: true, revision: await saveData(await readBody(request, 200_000_000)) }); }
       catch (error) {
         if (error instanceof ConflictError) return sendJson(response, 409, { error: error.message, data: error.current });
+        if (error.status) return sendJson(response, error.status, { error: error.message });
         throw error;
       }
     }
@@ -397,6 +453,8 @@ const server = http.createServer(async (request, response) => {
       }
       return sendJson(response, 200, { items: alioCache.items, fetchedAt: alioCache.at });
     }
+    // 공고 읽기는 서버가 바깥 사이트에 접속하므로, 다른 웹사이트가 이 앱을 시켜 접속하게 하지 못하도록 앱 화면의 요청만 받는다.
+    if ((url.pathname === '/api/event-fields' || url.pathname === '/api/preview') && !fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
     if (url.pathname === '/api/event-fields' && request.method === 'POST') {
       return sendJson(response, 200, await eventFields(await readBody(request)));
     }
