@@ -22,8 +22,9 @@ const updatePie = (element, percent) => {
 
 // ---------- 지원 현황 위: 진행 중 · 남은 목표 · 자격 · 해 온 것 ----------
 const SHOWN = 3;
-let goalsCollapsed = false;
-try { goalsCollapsed = localStorage.getItem('goalsCollapsed') === 'true'; } catch { /* 저장할 수 없으면 펼침 */ }
+// 지원 현황의 첫 자리는 공고 표와 이번 주 할 일에 두고, 목표는 접어 둔다. 한 번 펼치면 그 선택을 기억한다.
+let goalsCollapsed = true;
+try { goalsCollapsed = localStorage.getItem('goalsCollapsed') !== 'false'; } catch { /* 저장할 수 없으면 접음 */ }
 
 // 이름에 공부 기록의 구분(NCS·전공 등)이나 '필기'가 들어간 목표에는 오늘 루틴을 얼마나 했는지 붙이고, 누르면 공부 기록 탭으로 간다.
 function studyLink(goal) {

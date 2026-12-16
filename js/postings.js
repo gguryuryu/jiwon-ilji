@@ -1,12 +1,12 @@
 // 지원 현황: 표·보드·요약
 import { pendingCalendarPostings } from './calendar.js';
 import { $, main } from './dom.js';
-import { employmentOptions, essayToQuestions, groupFor, postingGroup, interestStatuses, nextRelevant, passedDocumentStatuses, statusOptions, statusTag } from './model.js';
+import { agendaDays, employmentOptions, essayToQuestions, groupFor, postingGroup, interestStatuses, nextRelevant, passedDocumentStatuses, statusOptions, statusTag, weekAgenda } from './model.js';
 import { goalStripHtml } from './goals.js';
 import { data, selectedId, view } from './state.js';
 import { persist } from './store.js';
 import { reducedMotion } from './ui.js';
-import { dDay, escapeHtml, formatDate, icon, optionsHtml, th, todayKey, uid, validUrl } from './util.js';
+import { dDay, escapeHtml, formatDate, formatDateLong, icon, optionsHtml, th, todayKey, uid, validUrl } from './util.js';
 
 // 일정 칸: 날짜 + 종류 배지(다음 일정에 적은 이름 그대로, 예: '필기').
 // 지난 날짜는 흐리게 하고, 배지에 '마감됨'·'… 지남'을 붙여 앞으로의 일정과 헷갈리지 않게 한다.
@@ -82,7 +82,53 @@ function postingSummary() {
 }
 
 // 요약은 다시 그리지 않고 값만 바꾼다.
+// ---------- 이번 주 할 일 ----------
+// 표·달력·자소서 탭에 흩어진 '7일 안에 챙길 것'을 맨 위에 모은다. 줄을 누르면 공고를, 자소서 칸을 누르면 자소서 탭을 연다.
+const agendaLimit = 5;
+let agendaExpanded = false;
+
+export function toggleAgenda() {
+  agendaExpanded = !agendaExpanded;
+  refreshAgenda();
+}
+
+function agendaEssay(entry) {
+  if (entry.kind !== 'deadline') return '';
+  const id = escapeHtml(entry.posting.id); const name = escapeHtml(entry.posting.organization);
+  const label = !entry.total ? '자소서 쓰기' : entry.answered === entry.total ? `자소서 다 씀 ${entry.answered}/${entry.total}` : `자소서 ${entry.answered}/${entry.total}`;
+  const state = !entry.total || entry.answered < entry.total ? ' todo' : ' done';
+  return `<button type="button" class="agenda-essay${state}" data-action="open-essay" data-id="${id}" aria-label="${name} ${label}">${escapeHtml(label)}</button>`;
+}
+
+function agendaItem(entry) {
+  const item = entry.posting; const left = dDay(entry.date);
+  const deadline = entry.kind === 'deadline';
+  return `<li class="agenda-item"><button type="button" class="agenda-open" data-action="open-posting" data-id="${escapeHtml(item.id)}">
+    <span class="agenda-dday${left.soon ? ' soon' : ''}">${left.text}</span>
+    <span class="agenda-date">${escapeHtml(formatDateLong(entry.date))}${entry.time ? ` ${escapeHtml(entry.time)}` : ''}</span>
+    <span class="tag tag-${deadline ? 'orange' : 'purple'} agenda-kind">${escapeHtml(deadline ? '마감' : entry.label)}</span>
+    <span class="agenda-name">${item.organization ? escapeHtml(item.organization) : '<span class="placeholder">이름 없음</span>'}${item.role ? `<span class="agenda-role">${escapeHtml(item.role)}</span>` : ''}</span>
+  </button>${agendaEssay(entry)}</li>`;
+}
+
+function agendaHtml() {
+  if (!data.postings.length) return '';
+  const entries = weekAgenda(data.postings);
+  const deadlines = entries.filter(entry => entry.kind === 'deadline').length;
+  const shown = agendaExpanded ? entries : entries.slice(0, agendaLimit);
+  const more = entries.length > agendaLimit ? `<button type="button" class="text-button agenda-more" data-action="toggle-agenda" aria-expanded="${agendaExpanded}">${agendaExpanded ? '접기' : `${entries.length - agendaLimit}개 더 보기`}</button>` : '';
+  const body = entries.length ? `<ol class="agenda-list">${shown.map(agendaItem).join('')}</ol>${more}` : `<p class="agenda-empty">D-${agendaDays}까지 마감이나 전형 일정이 없어요.</p>`;
+  return `<section class="week-agenda" id="week-agenda" aria-labelledby="week-agenda-title"><div class="agenda-head"><h2 id="week-agenda-title">이번 주 할 일</h2>${entries.length ? `<span class="agenda-range">D-${agendaDays}까지 · 마감 ${deadlines} · 일정 ${entries.length - deadlines}</span>` : ''}</div>${body}</section>`;
+}
+
+function refreshAgenda() {
+  const current = $('#week-agenda'); if (!current) return;
+  const html = agendaHtml();
+  if (html) current.outerHTML = html; else current.remove();
+}
+
 function refreshSummary() {
+  refreshAgenda();
   const summary = $('#posting-summary'); if (!summary) return;
   const counts = stageCounts(); const board = postingLayout === 'board';
   summary.querySelectorAll('.pipeline-item').forEach(item => {
@@ -205,6 +251,7 @@ export function renderPostings() {
   main.className = 'database-page';
   const tab = (layout, iconName, label) => `<button type="button" role="tab" class="view-tab${postingLayout === layout ? ' active' : ''}" aria-selected="${postingLayout === layout}" data-action="posting-layout" data-layout="${layout}">${icon(iconName)}${label}</button>`;
   main.innerHTML = `<header class="page-header"><h1 class="page-title">지원 현황</h1>${data.postings.length ? `<div class="pipeline" id="posting-summary" aria-label="진행 단계별 공고 수">${postingSummary()}</div>` : '<p class="page-description">지원한 공고와 진행 상황을 한곳에서 봅니다.</p>'}</header>
+    ${agendaHtml()}
     ${goalStripHtml()}
     <div class="view-bar"><div class="view-tabs" role="tablist" aria-label="보기 방식">${tab('table', 'table', '표')}${tab('board', 'board', '보드')}</div><div class="view-actions"><label class="search-box">${icon('search')}<input id="posting-search" type="search" value="${escapeHtml(search)}" placeholder="검색" aria-label="공고 검색 (단축키 /)"><kbd>/</kbd></label><button type="button" class="primary-button" data-action="new-posting">${icon('plus')}새 공고</button></div></div>
     ${!data.postings.length ? `${pendingCalendarPostings().length ? `<div class="empty-state"><h2>달력에 공고 ${pendingCalendarPostings().length}개가 있어요</h2><p>월간 달력에서 지원하고 싶은 공고 일정을 누르고 ‘지원 현황에 추가’를 누르면 관심 목록에 들어갑니다.</p><div class="empty-actions"><button type="button" class="primary-button" data-action="go-calendar">${icon('calendar')}월간 달력 열기</button><button type="button" class="secondary-button" data-action="new-posting">링크로 추가</button></div></div>` : `<div class="empty-state"><h2>첫 공고를 등록해 보세요</h2><p>공고 링크를 붙여 넣거나, 월간 달력에서 잡알리오·구글 캘린더 공고를 눌러 바로 추가할 수 있어요.</p><div class="empty-actions"><button type="button" class="primary-button" data-action="new-posting">${icon('plus')}공고 추가</button><button type="button" class="secondary-button" data-action="load-demo">예시 살펴보기</button></div></div>`}` : postingLayout === 'board' ? `<div class="board" id="posting-board">${boardHtml()}</div>` : `<div class="table-scroll"><table class="data-table posting-table" aria-label="지원 현황"><thead><tr>${th('text', '회사·기관', '', '25%')}${th('user', '직무', '', '16%')}${th('status', '진행 상태', '', '15%')}${th('list', '고용형태', 'c-emp', '9%')}${th('clock', '일정', '', '20%')}${th('link', '공고', 'c-link', '6%')}${th('doc', '자소서', 'c-essay', '9%')}</tr></thead><tbody id="posting-results">${postingResults()}</tbody></table></div>`}
