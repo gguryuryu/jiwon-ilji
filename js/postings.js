@@ -1,7 +1,7 @@
 // 지원 현황: 표·보드·요약
 import { pendingCalendarPostings } from './calendar.js';
 import { $, main } from './dom.js';
-import { agendaDays, employmentOptions, essayToQuestions, groupFor, postingGroup, interestStatuses, nextRelevant, passedDocumentStatuses, statusOptions, statusTag, weekAgenda } from './model.js';
+import { agendaDays, documentPassRate, employmentOptions, essayToQuestions, groupFor, postingGroup, nextRelevant, statusOptions, statusTag, weekAgenda } from './model.js';
 import { goalStripHtml } from './goals.js';
 import { data, selectedId, view } from './state.js';
 import { persist } from './store.js';
@@ -69,12 +69,6 @@ function stageCounts() {
   return Object.fromEntries(boardColumns.map(column => [column.key, data.postings.filter(item => column.statuses.includes(item.status)).length]));
 }
 
-function documentRate() {
-  const applied = data.postings.filter(item => !interestStatuses.has(item.status) && item.status !== '지원 포기').length;
-  const passed = data.postings.filter(item => passedDocumentStatuses.has(item.status)).length;
-  return applied ? { applied, passed, rate: Math.round(passed / applied * 100) } : null;
-}
-
 function postingSummary() {
   const counts = stageCounts();
   const legend = boardColumns.map(column => `<button type="button" class="pipeline-item" data-action="filter-stage" data-stage="${column.key}" style="--c: var(--c-${column.color})" aria-pressed="false"><span class="pipeline-dot" aria-hidden="true"></span>${stageLabels[column.key]}<strong>${counts[column.key]}</strong></button>`).join('');
@@ -137,9 +131,10 @@ function refreshSummary() {
     item.classList.toggle('zero', !counts[key]); item.classList.toggle('active', active); item.setAttribute('aria-pressed', String(active));
     item.title = board ? `${stageLabels[key]} 칸으로 이동` : active ? '필터 해제' : `${stageLabels[key]}만 보기`;
   });
-  const rate = documentRate(); const label = summary.querySelector('.pipeline-rate');
-  label.innerHTML = rate ? `서류 통과율 <strong>${rate.rate}%</strong>` : '';
-  label.title = rate ? `지원 ${rate.applied}곳 중 ${rate.passed}곳 서류 통과` : '';
+  // 결과가 적을 때는 비율 대신 곳 수만(예: 서류 통과 2/3) 보여 준다.
+  const rate = documentPassRate(data.postings); const label = summary.querySelector('.pipeline-rate');
+  label.innerHTML = !rate ? '' : rate.rate === null ? `서류 통과 <strong>${rate.passed}/${rate.decided}</strong>` : `서류 통과율 <strong>${rate.rate}%</strong> <span class="pipeline-rate-count">${rate.passed}/${rate.decided}</span>`;
+  label.title = rate ? `서류 결과가 나온 ${rate.decided}곳 중 ${rate.passed}곳 통과${rate.waiting ? ` · 결과를 기다리는 ${rate.waiting}곳은 빼고 셌어요` : ''}` : '';
 }
 
 // 표에서는 그 단계만 걸러 보고, 보드에서는 그 칸으로 옮겨 가 잠깐 표시한다.

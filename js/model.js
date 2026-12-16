@@ -13,6 +13,19 @@ export const interestStatuses = new Set(['관심', '자소서 작성 중']);
 
 export const passedDocumentStatuses = new Set(['필기 전형 예정', '필기 불합격', '1차 면접 예정', '2차 면접 예정', '최종 결과 대기', '1차 면접 불합격', '2차 면접 불합격', '최종 불합격', '최종 합격']);
 
+// 서류 통과율: 서류 결과가 나온 곳(통과 + 서류 불합격)만 센다. 아직 결과를 기다리는 곳까지 넣으면 실제보다 낮게 나온다.
+// 결과가 몇 곳 안 되면 비율은 크게 흔들리므로, documentRateMinimum곳이 넘기 전에는 '2/3'처럼 곳 수만 보여 준다.
+export const documentRateMinimum = 5;
+const waitingDocumentStatuses = new Set(['지원 완료', '서류 심사 중']);
+
+export function documentPassRate(postings) {
+  const passed = postings.filter(item => passedDocumentStatuses.has(item.status)).length;
+  const decided = passed + postings.filter(item => item.status === '서류 불합격').length;
+  const waiting = postings.filter(item => waitingDocumentStatuses.has(item.status)).length;
+  if (!decided) return null;
+  return { decided, passed, waiting, rate: decided >= documentRateMinimum ? Math.round(passed / decided * 100) : null };
+}
+
 export const employmentOptions = ['정규직', '인턴', '계약직', '무기계약직', '공무직', '기간제', '기타'];
 
 // 진행 상태마다 노션 선택 속성처럼 고유한 색을 준다.

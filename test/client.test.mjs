@@ -262,3 +262,11 @@ test('달력 일정 종류 글자: 마감·면접·필기·발표·공고, 개�
   assert.equal(calendarKindText({ source: 'google', title: 'B 채용', description: '마감: 12월 20일', url: '' }), '공고');
   assert.equal(calendarKindText({ source: 'google', title: '교대 근무', description: '', url: '' }), '', '개인 일정');
 });
+
+test('서류 통과율: 결과가 나온 곳만 세고, 5곳 전에는 비율 없이 곳 수만', async () => {
+  const { documentPassRate } = await import('../js/model.js');
+  const of = (...statuses) => statuses.map(status => ({ status }));
+  assert.equal(documentPassRate(of('관심', '자소서 작성 중', '지원 완료', '서류 심사 중', '지원 포기')), null, '결과가 하나도 없으면 숨김');
+  assert.deepEqual(documentPassRate(of('1차 면접 예정', '서류 심사 중', '1차 면접 불합격')), { decided: 2, passed: 2, waiting: 1, rate: null }, '심사 중은 분모에서 뺀다');
+  assert.deepEqual(documentPassRate(of('서류 불합격', '서류 불합격', '필기 전형 예정', '최종 합격', '최종 불합격', '지원 완료')), { decided: 5, passed: 3, waiting: 1, rate: 60 });
+});
