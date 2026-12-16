@@ -9,7 +9,7 @@ import { handleInterviewAction, setDetailTab } from './interview.js';
 import { closePeek, peekEdited, peekOpen } from './peek.js';
 import { renderPostingDetail, renderQuestions } from './posting-detail.js';
 import { openPostingDialog } from './posting-dialog.js';
-import { boardColumns, closingStatus, collapsed, demoPostings, editRoleCell, filterStage, refreshPostingTable, renderPostings, search, setPostingLayout } from './postings.js';
+import { boardColumns, closingStatus, collapsed, demoPostings, editRoleCell, filterStage, refreshPostingTable, renderPostings, search, setPostingLayout, toggleAgenda } from './postings.js';
 import { navTo, render, routeFrom, routeHash } from './router.js';
 import { data, selectedId, setData, setRoute, view } from './state.js';
 import { persist, refreshFromServer, saveCurrentEditor, startFromServer } from './store.js';
@@ -137,6 +137,7 @@ main.addEventListener('click', async event => {
   if (action === 'close-peek') closePeek();
   if (action === 'expand-peek') navTo('posting-detail', id, { history: 'replace' });
   if (action === 'filter-stage') filterStage(control.dataset.stage);
+  if (action === 'toggle-agenda') toggleAgenda();
   if (action === 'edit-role') editRoleCell(control, data.postings.find(item => item.id === id));
   if (['detail-tab', 'add-review', 'delete-review', 'asked-to-prep'].includes(action)) {
     const item = data.postings.find(posting => posting.id === selectedId); if (item) handleInterviewAction(action, control, item);

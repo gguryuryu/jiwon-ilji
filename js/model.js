@@ -37,6 +37,32 @@ export const nextStageStatus = status => ({ '지원 완료': '필기 전형 예�
 
 export const nextRelevant = item => groupFor(item) === 'active' && item.nextDate ? { date: item.nextDate, time: item.nextTime || '', label: item.nextLabel || '다음 일정' } : item.deadline ? { date: item.deadline, time: item.deadlineTime || '', label: '접수 마감' } : null;
 
+// ---------- 이번 주 할 일 ----------
+// 오늘부터 D-7까지(표의 D-day와 같은 기준) 챙길 것: 아직 지원 전인 공고의 접수 마감, 진행 중인 공고의 다음 전형 일정.
+// 끝난 공고와 지난 날짜는 빼고, 날짜·시각 순으로 늘어놓는다(시각이 없으면 그날 맨 뒤).
+export const agendaDays = 7;
+
+const shiftDay = (key, days) => {
+  const [year, month, day] = key.split('-').map(Number);
+  const date = new Date(year, month - 1, day + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+export function weekAgenda(postings, today = todayKey()) {
+  const last = shiftDay(today, agendaDays);
+  const within = date => Boolean(date) && date >= today && date <= last;
+  const entries = [];
+  for (const item of postings) {
+    const group = groupFor(item);
+    if (group === 'interest' && within(item.deadline)) {
+      const questions = item.questions || [];
+      entries.push({ kind: 'deadline', posting: item, date: item.deadline, time: item.deadlineTime || '', label: '접수 마감', answered: questions.filter(question => question.answer?.trim()).length, total: questions.length });
+    }
+    if (group === 'active' && within(item.nextDate)) entries.push({ kind: 'event', posting: item, date: item.nextDate, time: item.nextTime || '', label: item.nextLabel?.trim() || '다음 일정' });
+  }
+  return entries.sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`) || a.posting.organization.localeCompare(b.posting.organization, 'ko'));
+}
+
 // 교대 근무·기념일 같은 개인 일정과 공고 일정을 구분한다.
 const postingPattern = /(?:^|\n)\s*(?:직무|직무명|모집\s*분야|고용\s*형태|마감|마감일|접수|접수\s*기간|접수\s*마감)\s*[:：]/;
 

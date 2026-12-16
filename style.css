@@ -7578,3 +7578,29 @@ main.essays-page {
 :root:not([data-theme="light"]) .lab-hint { opacity: 1; }
 button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allowed; }
 @media (max-width: 700px) { .goal-columns { grid-template-columns: 1fr; } }
+
+/* 이번 주 할 일: 지원 현황 맨 위. 한 줄에 D-day · 날짜 · 종류 · 회사, 마감이면 오른쪽에 자소서 진행 */
+.week-agenda { margin: -4px 0 18px; padding: 12px 14px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.agenda-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.agenda-head h2 { margin: 0; font-size: 14px; font-weight: 650; color: var(--text); }
+.agenda-range { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.agenda-list { margin: 0; padding: 0; list-style: none; }
+.agenda-item { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); }
+.agenda-item:first-child { border-top: 0; }
+.agenda-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 3.2em 9.5em auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 6px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.agenda-open:hover { background: var(--surface-2); }
+.agenda-dday { color: var(--text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.agenda-dday.soon { color: var(--warning); font-weight: 650; }
+.agenda-date { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agenda-kind { justify-self: start; white-space: nowrap; }
+.agenda-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.agenda-role { margin-left: 8px; color: var(--text-2); font-weight: 400; }
+.agenda-essay { flex: none; padding: 3px 9px; border: 1px solid var(--border-strong); border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.agenda-essay.todo { border-color: color-mix(in srgb, var(--warning) 55%, transparent); color: var(--warning); }
+.agenda-essay:hover { background: var(--surface-2); }
+.agenda-more { margin: 4px 0 0 6px; }
+.agenda-empty { margin: 2px 0 2px; color: var(--text-2); font-size: 13px; }
+@media (max-width: 760px) {
+  .agenda-open { grid-template-columns: 3.2em auto minmax(0, 1fr); }
+  .agenda-date { display: none; }
+}

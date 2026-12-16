@@ -227,3 +227,26 @@ test('자격 날짜를 YYYY-MM으로 맞추고, 불러올 때 예전에 글자�
   const value = migrate({ postings: [], experiences: [], calendarEvents: [], certs: [{ id: 'c', name: 'TOEIC', acquired: '2026.03', expires: '2028년 3월', history: [{ score: '800', acquired: '2025. 1' }] }] });
   assert.deepEqual([value.certs[0].acquired, value.certs[0].expires, value.certs[0].history[0].acquired], ['2026-03', '2028-03', '2025-01']);
 });
+
+test('이번 주 할 일: D-7까지의 지원 전 마감과 진행 중 일정만, 날짜·시각 순으로', async () => {
+  const { weekAgenda } = await import('../js/model.js');
+  const posting = (organization, status, extra = {}) => ({ id: organization, organization, status, deadline: '', nextDate: '', questions: [], ...extra });
+  const postings = [
+    posting('마감 오늘', '관심', { deadline: '2026-12-17', deadlineTime: '18:00', questions: [{ answer: '씀' }, { answer: ' ' }] }),
+    posting('마감 마지막 날', '자소서 작성 중', { deadline: '2026-12-24' }),
+    posting('마감 8일 뒤', '관심', { deadline: '2026-12-25' }),
+    posting('마감 어제', '관심', { deadline: '2026-12-16' }),
+    posting('면접 오늘 아침', '1차 면접 예정', { deadline: '2026-12-01', nextDate: '2026-12-17', nextTime: '09:30', nextLabel: ' 1차 면접 ' }),
+    posting('이름 없는 일정', '서류 심사 중', { nextDate: '2026-12-20' }),
+    posting('지원 뒤 마감', '지원 완료', { deadline: '2026-12-18' }),
+    posting('끝난 공고', '최종 불합격', { nextDate: '2026-12-18', deadline: '2026-12-18' }),
+  ];
+  const agenda = weekAgenda(postings, '2026-12-17');
+  assert.deepEqual(agenda.map(entry => entry.posting.organization), ['면접 오늘 아침', '마감 오늘', '이름 없는 일정', '마감 마지막 날']);
+  assert.deepEqual(agenda.map(entry => entry.label), ['1차 면접', '접수 마감', '다음 일정', '접수 마감']);
+  assert.deepEqual([agenda[1].answered, agenda[1].total], [1, 2], '자소서는 답을 쓴 문항만 센다');
+  assert.equal(agenda[0].kind, 'event');
+  // 달·해가 바뀌어도 D-7까지 센다
+  assert.equal(weekAgenda([posting('새해 마감', '관심', { deadline: '2027-01-03' })], '2026-12-27').length, 1);
+  assert.equal(weekAgenda([posting('새해 마감', '관심', { deadline: '2027-01-04' })], '2026-12-27').length, 0);
+});
