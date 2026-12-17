@@ -40,6 +40,26 @@ export const statusTag = status => `tag tag-${statusColor(status)}`;
 
 export const groupFor = item => doneStatuses.has(item.status) ? 'done' : interestStatuses.has(item.status) ? 'interest' : 'active';
 
+// ---------- 진행 단계 ----------
+// 요약·보드·표가 모두 같은 단계 이름을 쓴다. '1차 면접 예정' 같은 진행 상태는 단계 아래의 세부 상태다.
+// drop: 보드에서 그 칸에 놓았을 때 바뀔 상태(종료 칸은 어느 단계에서 떨어졌는지에 맞춰 고른다).
+export const postingStages = [
+  { key: 'prep', title: '준비', color: 'yellow', statuses: ['관심', '자소서 작성 중'], drop: '관심' },
+  { key: 'applied', title: '서류', color: 'blue', statuses: ['지원 완료', '서류 심사 중'], drop: '지원 완료' },
+  { key: 'written', title: '필기', color: 'teal', statuses: ['필기 전형 예정'], drop: '필기 전형 예정' },
+  { key: 'interview', title: '면접', color: 'purple', statuses: ['1차 면접 예정', '2차 면접 예정', '최종 결과 대기'], drop: '1차 면접 예정' },
+  { key: 'passed', title: '합격', color: 'green', statuses: ['최종 합격'], drop: '최종 합격' },
+  { key: 'closed', title: '종료', color: 'gray', statuses: ['서류 불합격', '필기 불합격', '1차 면접 불합격', '2차 면접 불합격', '최종 불합격', '지원 포기'], drop: null },
+];
+
+// 마감이 지난 준비 단계 공고는 화면에서만 '마감 지남'으로 따로 모은다(저장된 상태는 그대로).
+export const closedPrepStage = { key: 'closed-interest', title: '마감 지남', color: 'gray' };
+
+export function postingStage(item, today = todayKey()) {
+  const stage = postingStages.find(entry => entry.statuses.includes(item.status)) || postingStages[0];
+  return stage.key === 'prep' && item.deadline && item.deadline < today ? closedPrepStage.key : stage.key;
+}
+
 // 화면에서만 지난 관심 공고를 구분한다. 저장된 진행 상태는 바꾸지 않는다.
 export const postingGroup = (item, today = todayKey()) => groupFor(item) === 'interest' && item.deadline && item.deadline < today ? 'closed-interest' : groupFor(item);
 

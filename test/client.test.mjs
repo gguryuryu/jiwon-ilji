@@ -270,3 +270,16 @@ test('서류 통과율: 결과가 나온 곳만 세고, 5곳 전에는 비율 �
   assert.deepEqual(documentPassRate(of('1차 면접 예정', '서류 심사 중', '1차 면접 불합격')), { decided: 2, passed: 2, waiting: 1, rate: null }, '심사 중은 분모에서 뺀다');
   assert.deepEqual(documentPassRate(of('서류 불합격', '서류 불합격', '필기 전형 예정', '최종 합격', '최종 불합격', '지원 완료')), { decided: 5, passed: 3, waiting: 1, rate: 60 });
 });
+
+test('진행 단계: 요약·보드·표가 같은 6단계를 쓰고, 마감 지난 준비 공고만 따로 모은다', async () => {
+  const { postingStage, postingStages, statusOptions } = await import('../js/model.js');
+  assert.deepEqual(postingStages.map(stage => stage.title), ['준비', '서류', '필기', '면접', '합격', '종료']);
+  // 모든 진행 상태가 정확히 한 단계에 들어간다
+  for (const status of statusOptions) assert.equal(postingStages.filter(stage => stage.statuses.includes(status)).length, 1, status);
+  const today = '2026-12-17';
+  assert.equal(postingStage({ status: '자소서 작성 중', deadline: '2026-12-20' }, today), 'prep');
+  assert.equal(postingStage({ status: '관심', deadline: '2026-12-16' }, today), 'closed-interest');
+  assert.equal(postingStage({ status: '서류 심사 중', deadline: '2026-12-01' }, today), 'applied', '지원한 공고는 마감이 지나도 그 단계');
+  assert.equal(postingStage({ status: '최종 합격' }, today), 'passed', '합격은 종료와 따로');
+  assert.equal(postingStage({ status: '지원 포기' }, today), 'closed');
+});
