@@ -74,20 +74,22 @@ sidebarToggle.addEventListener('click', () => { justCollapsed = !sidebarCollapse
 
 // 화면 밝기: 누를 때마다 어둡게 → 밝게 → 시스템 설정 따름 순서로 바꾼다. 처음 적용은 index.html 머리에서 한다.
 const themeButton = $('#theme-button');
-const themeModes = { dark: ['moon', '어두운 화면'], light: ['sun', '밝은 화면'], system: ['monitor', '시스템 설정 따름'] };
+// [아이콘, 지금 상태 이름, 버튼에 적을 '누르면 할 일']. 버튼은 다음 상태의 아이콘과 할 일을 보여 준다.
+const themeModes = { dark: ['moon', '어두운 화면', '어둡게 보기'], light: ['sun', '밝은 화면', '밝게 보기'], system: ['monitor', '시스템 설정 따름', '시스템 설정 따르기'] };
+const nextTheme = { dark: 'light', light: 'system', system: 'dark' };
 const systemLight = window.matchMedia('(prefers-color-scheme: light)');
 let themeMode = 'dark';
 try { themeMode = themeModes[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'dark'; } catch { /* 어두운 화면 */ }
 function applyTheme() {
   document.documentElement.dataset.theme = themeMode === 'light' || (themeMode === 'system' && systemLight.matches) ? 'light' : 'dark';
-  const [iconName, label] = themeModes[themeMode];
-  const next = themeModes[{ dark: 'light', light: 'system', system: 'dark' }[themeMode]][1];
-  themeButton.innerHTML = `${icon(iconName)}<span>${label}</span>`;
-  themeButton.title = `화면 밝기 · 누르면 ${next}`;
-  themeButton.setAttribute('aria-label', `화면 밝기: ${label}. 누르면 ${next}`);
+  const [, current] = themeModes[themeMode];
+  const [nextIcon, , action] = themeModes[nextTheme[themeMode]];
+  themeButton.innerHTML = `${icon(nextIcon)}<span>${action}</span>`;
+  themeButton.title = `지금은 ${current} · 누르면 ${action}`;
+  themeButton.setAttribute('aria-label', `${action} (지금은 ${current})`);
 }
 themeButton.addEventListener('click', () => {
-  themeMode = { dark: 'light', light: 'system', system: 'dark' }[themeMode];
+  themeMode = nextTheme[themeMode];
   try { localStorage.setItem('theme', themeMode); } catch { /* 이번 화면에서만 적용된다. */ }
   // 바뀌는 순간에는 모든 색 전환을 잠깐 꺼서, 요소마다 따로 물드는 어수선함 없이 한 번에 바뀌게 한다.
   document.documentElement.classList.add('theme-switching');
