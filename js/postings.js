@@ -1,7 +1,7 @@
 // 지원 현황: 표·보드·요약
 import { pendingCalendarPostings } from './calendar.js';
 import { $, main } from './dom.js';
-import { agendaDays, documentPassRate, employmentOptions, essayToQuestions, groupFor, postingGroup, nextRelevant, statusOptions, statusTag, weekAgenda } from './model.js';
+import { agendaDays, documentPassRate, closedPrepStage, employmentOptions, essayToQuestions, groupFor, nextRelevant, postingStage, postingStages, statusOptions, statusTag, weekAgenda } from './model.js';
 import { goalStripHtml } from './goals.js';
 import { data, selectedId, view } from './state.js';
 import { persist } from './store.js';
@@ -30,10 +30,10 @@ export const collapsed = new Set();
 
 // 마감 지난 관심 공고는 별도 화면 그룹으로 나누고, 각 그룹 안에서는 일정순으로 보여 준다.
 function sortedGroup(group, items) {
-  return items.filter(item => postingGroup(item) === group).sort((a, b) => {
+  return items.filter(item => postingStage(item) === group).sort((a, b) => {
     const aDate = `${nextRelevant(a)?.date || '9999-12-31'} ${nextRelevant(a)?.time || '23:59'}`;
     const bDate = `${nextRelevant(b)?.date || '9999-12-31'} ${nextRelevant(b)?.time || '23:59'}`;
-    if (group === 'done') return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+    if (group === 'passed' || group === 'closed') return (b.updatedAt || '').localeCompare(a.updatedAt || '');
     return aDate.localeCompare(bDate) || a.organization.localeCompare(b.organization, 'ko');
   });
 }
@@ -61,12 +61,12 @@ function postingRow(item) {
 }
 
 // 요약: 진행 단계별 공고 수. 단계를 누르면 그 단계의 공고만 표에 남긴다.
-const stageLabels = { interest: '관심', writing: '작성 중', applied: '지원 · 서류', written: '필기', interview: '면접', passed: '합격', closed: '종료' };
+const stageLabels = Object.fromEntries([...postingStages, closedPrepStage].map(stage => [stage.key, stage.title]));
 
 let stageFilter = '';
 
 function stageCounts() {
-  return Object.fromEntries(boardColumns.map(column => [column.key, data.postings.filter(item => column.statuses.includes(item.status)).length]));
+  return Object.fromEntries(boardColumns.map(column => [column.key, data.postings.filter(item => postingStage(item) === column.key).length]));
 }
 
 function postingSummary() {
@@ -187,24 +187,16 @@ export function setPostingLayout(layout) {
 const searchedPostings = () => {
   const query = search.toLocaleLowerCase();
   const stage = postingLayout === 'table' && boardColumns.find(column => column.key === stageFilter);
-  return data.postings.filter(item => (!stage || stage.statuses.includes(item.status)) && [item.organization, item.role, item.originalTitle, item.status].some(value => String(value || '').toLocaleLowerCase().includes(query)));
+  return data.postings.filter(item => (!stage || postingStage(item) === stage.key) && [item.organization, item.role, item.originalTitle, item.status].some(value => String(value || '').toLocaleLowerCase().includes(query)));
 };
 
-// 보드 보기: 진행 단계별 칸. 카드를 다른 칸으로 끌면 그 단계의 첫 상태로 바뀐다.
-export const boardColumns = [
-  { key: 'interest', title: '관심', color: 'gray', statuses: ['관심'], drop: '관심' },
-  { key: 'writing', title: '자소서 작성 중', color: 'yellow', statuses: ['자소서 작성 중'], drop: '자소서 작성 중' },
-  { key: 'applied', title: '지원 · 서류', color: 'blue', statuses: ['지원 완료', '서류 심사 중'], drop: '지원 완료' },
-  { key: 'written', title: '필기', color: 'teal', statuses: ['필기 전형 예정'], drop: '필기 전형 예정' },
-  { key: 'interview', title: '면접', color: 'purple', statuses: ['1차 면접 예정', '2차 면접 예정', '최종 결과 대기'], drop: '1차 면접 예정' },
-  { key: 'passed', title: '최종 합격', color: 'green', statuses: ['최종 합격'], drop: '최종 합격' },
-  { key: 'closed', title: '종료', color: 'red', statuses: ['서류 불합격', '필기 불합격', '1차 면접 불합격', '2차 면접 불합격', '최종 불합격', '지원 포기'], drop: null },
-];
+// 보드 보기: 진행 단계(요약·표와 같은 이름)별 칸. 카드를 다른 칸으로 끌면 그 단계의 첫 상태로 바뀐다.
+export const boardColumns = postingStages;
 
 // '종료' 칸에 놓으면 어느 단계에서 떨어졌는지에 맞춰 불합격 상태를 고른다.
 export const closingStatus = status => ({ '지원 완료': '서류 불합격', '서류 심사 중': '서류 불합격', '필기 전형 예정': '필기 불합격', '1차 면접 예정': '1차 면접 불합격', '2차 면접 예정': '2차 면접 불합격', '최종 결과 대기': '최종 불합격' })[status] || '지원 포기';
 
-// 칸 이름과 같은 상태는 카드에 다시 적지 않는다. 한 칸에 여러 상태가 모이는 칸(지원·서류, 면접, 종료)만 보여 준다.
+// 칸 이름과 같은 상태는 카드에 다시 적지 않는다. 한 칸에 여러 상태가 모이는 칸(준비, 서류, 면접, 종료)만 보여 준다.
 function boardCard(item, showStatus = true) {
   const schedule = nextRelevant(item);
   const questions = item.questions || [];
@@ -221,17 +213,18 @@ function boardCard(item, showStatus = true) {
 function boardHtml() {
   const items = searchedPostings();
   const columns = boardColumns.map(column => {
-    const members = sortedGroup(groupFor({ status: column.statuses[0] }), items.filter(item => column.statuses.includes(item.status)));
+    const members = sortedGroup(column.key, items);
     return `<section class="board-column" data-column="${column.key}" style="--c: var(--c-${column.color})" aria-label="${column.title}"><header class="board-head"><span class="tag tag-${column.color}">${column.title}</span><span class="group-count">${members.length}</span></header><div class="board-cards">${members.map(item => boardCard(item, column.statuses.length > 1)).join('') || '<div class="board-empty">여기로 끌어다 놓기</div>'}</div></section>`;
   }).join('');
   const closed = sortedGroup('closed-interest', items);
-  return columns + (closed.length ? `<section class="board-column closed-interest-board" aria-label="마감 지난 관심 공고"><header class="board-head"><span class="tag tag-gray">마감 지난 관심 공고</span><span class="group-count">${closed.length}</span></header><div class="board-cards">${closed.map(item => boardCard(item)).join('')}</div></section>` : '');
+  return columns + (closed.length ? `<section class="board-column closed-interest-board" aria-label="${closedPrepStage.title}"><header class="board-head"><span class="tag tag-gray">${closedPrepStage.title}</span><span class="group-count">${closed.length}</span></header><div class="board-cards">${closed.map(item => boardCard(item)).join('')}</div></section>` : '');
 }
 
 function postingResults() {
   const items = searchedPostings();
   let body = '';
-  for (const [group, title, color] of [['active', '진행 중', 'blue'], ['interest', '관심 · 작성 중', 'yellow'], ['done', '종료', 'gray'], ['closed-interest', '마감 지난 관심 공고', 'gray']]) {
+  // 표는 많이 나아간 단계부터: 면접 → 필기 → 서류 → 준비 → 합격 → 종료 → 마감 지남
+  for (const { key: group, title, color } of [...['interview', 'written', 'applied', 'prep', 'passed', 'closed'].map(key => postingStages.find(stage => stage.key === key)), closedPrepStage]) {
     const members = sortedGroup(group, items);
     if (!members.length) continue;
     if (body) body += '<tr class="group-gap" aria-hidden="true"><td colspan="7"></td></tr>';

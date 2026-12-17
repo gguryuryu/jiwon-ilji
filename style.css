@@ -7557,7 +7557,7 @@ main.essays-page {
 .goal-col h3 { margin-top: 0; margin-bottom: 4px; }
 .gb-item { padding-top: 2px; padding-bottom: 2px; }
 .gb-empty { margin: 6px 0; }
-.board:has(.closed-interest-board) { grid-template-columns: repeat(7, minmax(168px, 1fr)); }
+.board:has(.closed-interest-board) { grid-template-columns: repeat(6, minmax(168px, 1fr)); }
 .closed-interest-board { grid-column: 1 / -1; grid-row: 2; }
 .closed-interest-board .board-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
 .study-layout { gap: 18px; }
