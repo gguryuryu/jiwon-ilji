@@ -7625,3 +7625,47 @@ button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allo
 
 /* 서류 통과율 옆의 곳 수(통과/결과 나온 곳): 비율이 몇 곳으로 계산됐는지 함께 보여 준다. */
 .pipeline-rate-count { margin-left: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* ---------- 좁은 창(900px 이하): 왼쪽 아이콘 메뉴 ----------
+   위쪽 가로 막대는 메뉴가 화면 밖으로 밀려 가로로 넘겨야 보였다. 폭 56px의 세로 아이콘 메뉴로 접어 모든 메뉴가 늘 보이게 한다.
+   글자는 화면 낭독기용으로 남기고(눈에만 숨김), 마우스를 올리면 이름이 뜬다(title). 이 폭에서는 사이드바 숨기기를 쓰지 않는다. */
+@media (max-width: 900px) {
+  .app-shell,
+  .sidebar-collapsed .app-shell { grid-template-columns: 56px minmax(0, 1fr); }
+  .sidebar-collapsed main { grid-column: 2; }
+  .sidebar,
+  .sidebar-collapsed .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    width: auto;
+    height: 100vh;
+    padding: 10px 6px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    transform: none;
+    visibility: visible;
+    box-shadow: none;
+    border-right: 1px solid rgb(var(--fg) / .05);
+    border-bottom: 0;
+  }
+  .sidebar-toggle,
+  .sidebar-collapsed .sidebar-toggle { display: none; }
+  .sidebar button.brand { justify-content: center; padding: 4px 0 14px; }
+  .brand .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .primary-nav { flex-direction: column; gap: 2px; }
+  .primary-nav button,
+  .side-action { position: relative; justify-content: center; width: 100%; height: 40px; padding: 0; gap: 0; }
+  .primary-nav button > span,
+  .side-action > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sidebar-foot { flex-direction: column; gap: 2px; margin: auto 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); }
+  /* 메뉴 칸은 세로로 넘칠 수 있어 그 안의 띄운 창이 잘리지 않게 화면 기준으로, 메뉴 오른쪽에 띄운다. */
+  .side-more .menu-panel { position: fixed; top: auto; right: auto; bottom: 12px; left: 64px; }
+  .update-state:not([hidden]) { position: fixed; z-index: 30; left: 64px; bottom: 12px; max-width: min(320px, calc(100vw - 80px)); padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--elevated); box-shadow: 0 8px 24px rgb(0 0 0 / calc(.35 * var(--shade))); }
+  .peek,
+  .sidebar-collapsed .peek { width: min(660px, calc(100vw - 56px)); }
+}
