@@ -1,5 +1,5 @@
 // 시작점: 공통 이벤트를 연결하고 데이터를 불러와 첫 화면을 그린다.
-import { allEvents, calendarState, eventClass, eventKindLabel, eventShort, openCalendarDialog, placeHead, renderCalendar, showThisMonth, stepMonth, syncGoogleCalendar, togglePersonalEvents } from './calendar.js';
+import { allEvents, calendarState, eventClass, eventKindLabel, eventShort, openCalendarDialog, pickDay, placeHead, renderCalendar, showThisMonth, stepMonth, syncGoogleCalendar, togglePersonalEvents } from './calendar.js';
 import { closeDatePopovers, dateActions, dateTarget, handleDateAction, miniCalendarHtml } from './date-field.js';
 import { $, eventDialog, main } from './dom.js';
 import { openEvent, showEventDialog } from './event-dialog.js';
@@ -241,6 +241,7 @@ main.addEventListener('click', async event => {
   }
   if (action === 'prev-month' || action === 'next-month') stepMonth(action === 'prev-month' ? -1 : 1);
   if (action === 'today') showThisMonth();
+  if (action === 'pick-day') pickDay(control.dataset.date);
   if (action === 'import-ics') $('#ics-file').click();
   if (action === 'open-event') openEvent(id);
   if (action === 'more-events') {
