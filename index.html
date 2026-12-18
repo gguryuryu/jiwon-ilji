@@ -44,6 +44,7 @@
             <button type="button" class="menu-item" role="menuitem" id="import-button" data-icon="upload"><span>백업에서 복원…</span></button>
           </div>
         </details>
+        <button type="button" class="side-action" id="phone-button" data-icon="phone" title="폰에서 열기"><span>폰에서 열기</span></button>
         <button type="button" class="side-action" id="theme-button"><span>밝게 보기</span></button>
         <button type="button" class="side-action" id="update-button" data-icon="refresh" title="업데이트" disabled><span>업데이트</span></button>
         <span id="update-state" class="update-state" role="status" hidden></span>
@@ -87,6 +88,11 @@
     <div id="event-fields" hidden></div>
     <p id="event-description"></p>
     <div class="dialog-actions" id="event-actions"></div>
+  </dialog>
+
+  <dialog id="phone-dialog" class="form-dialog phone-dialog" aria-labelledby="phone-dialog-title">
+    <div class="dialog-top"><div><p class="eyebrow">Tailscale</p><h2 id="phone-dialog-title">폰에서 열기</h2></div><button type="button" class="icon-button close-dialog" aria-label="닫기">×</button></div>
+    <div id="phone-body" aria-live="polite"></div>
   </dialog>
 
   <dialog id="calendar-dialog" class="form-dialog calendar-dialog" aria-labelledby="calendar-dialog-title">
