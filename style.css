@@ -6076,3 +6076,14 @@ button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allo
 .m-empty { margin: 0; padding: 6px 0 4px; color: var(--text-3); font-size: 14px; }
 .m-upcoming { margin: 14px 0 8px; color: var(--text-2); font-size: 13px; font-weight: 600; }
 .phone-calendar .calendar-legend { position: static; margin: 18px 0 0; padding: 12px 0 0; box-shadow: none; border-top: 1px solid var(--border); background: none; }
+
+/* 폰에서 열기 창(js/phone.js): 안내 · QR 코드 · 주소 */
+.phone-dialog { width: min(460px, calc(100vw - 32px)); }
+.phone-dialog .steps { margin-bottom: 14px; }
+.phone-dialog code { padding: 1px 5px; border-radius: 5px; background: var(--surface-2); font-size: 12.5px; word-break: break-all; }
+.phone-qr { display: grid; place-items: center; margin: 4px 0 14px; }
+.phone-qr .qr-code { width: 216px; height: 216px; border-radius: 10px; }
+.phone-url { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.phone-url .secondary-button { display: inline-flex; align-items: center; gap: 6px; }
+.phone-url .icon { width: 15px; height: 15px; }
+.phone-dialog .field-help.error { color: var(--danger); }

@@ -208,15 +208,19 @@
 개인 사용은 무료입니다.
 
 1. 컴퓨터와 폰에 Tailscale을 설치하고 **같은 계정**으로 로그인합니다.
-2. 컴퓨터에서 지원일지를 켭니다.
-3. 컴퓨터의 터미널(윈도우는 명령 프롬프트)에서 한 번만 실행합니다. 맥에서 `tailscale` 명령을 찾지 못하면 Tailscale 앱 설정에서 명령줄 도구(CLI)를 설치하세요.
+2. 컴퓨터에서 지원일지를 켜고, 왼쪽 메뉴 아래의 **폰에서 열기**를 누릅니다.
+3. 창의 안내를 따릅니다. 처음이면 **폰 연결 켜기**를 누르고, HTTPS 허용 링크가 나오면 열어서 허용한 뒤 한 번 더 누릅니다.
+4. 창에 뜬 **QR 코드를 폰 카메라로 찍으면** 열립니다. 공유 → 홈 화면에 추가를 해 두면 앱처럼 열립니다.
 
-   ```bash
-   tailscale serve --bg 4173
-   ```
+<details>
+<summary>버튼 대신 터미널로 하려면</summary>
 
-   처음에는 HTTPS 인증서를 켜라는 링크가 나올 수 있어요. 링크를 열어 허용한 뒤 다시 실행하세요.
-4. 화면에 나온 `https://내컴퓨터이름.tail….ts.net` 주소를 폰 브라우저로 엽니다. 홈 화면에 추가해 두면 앱처럼 열립니다.
+```bash
+tailscale serve --bg 4173
+```
+
+맥에서 `tailscale` 명령을 찾지 못하면 Tailscale 앱 설정에서 명령줄 도구(CLI)를 설치하세요. 화면에 나온 `https://내컴퓨터이름.tail….ts.net` 주소를 폰으로 엽니다.
+</details>
 
 그만 쓰려면 `tailscale serve reset`을 실행하세요.
 
@@ -266,6 +270,7 @@ js/postings.js      지원 현황(표·보드·단계 요약), posting-detail.js
 js/essays.js        자소서 탭(왼쪽 기업 목록 + 오른쪽 작성. 문항 편집은 posting-detail.js와 같이 씀), files.js 기업별 자료 파일, essay-pdf.js 공유(PDF)
 js/profile.js       인적사항, 계산은 profile-model.js
 js/experiences.js   경험 정리, calendar.js·ics.js·event-dialog.js 달력, posting-dialog.js 새 공고 창
+js/phone.js         폰에서 열기 창(Tailscale 상태 확인 · 연결 켜기 · 주소 QR), QR 무늬는 qr.js
 js/util.js, model.js, ui.js, dom.js   공통 도구, 상태 규칙, 알림·움직임, 자주 쓰는 화면 요소
 지원일지.app        맥 앱(WKWebView 창). 소스는 mac/main.swift, 다시 만들 때는 mac/build.command(아이콘도 함께)
 windows/            윈도우 전용 창(src: WebView2 프로그램 소스, app: 빌드된 jiwon-ilji.exe). 빌드는 .github/workflows/windows-app.yml

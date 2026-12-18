@@ -153,6 +153,42 @@ test('폰에서 쓰기(Tailscale): 이 컴퓨터의 Tailscale 이름으로 온 �
   assert.match(JSON.parse(opened.text).error, /컴퓨터에서 열어/);
 });
 
+test('폰에서 열기: Tailscale 상태를 알려 주고, 이 컴퓨터의 앱 화면에서만 연결을 켠다', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
+  const stateFile = join(dataDir, 'fake-tailscale.json');
+  const setState = value => writeFile(stateFile, JSON.stringify(value));
+  await setState({ running: false });
+  const at = port + 104;
+  const server = startServer(dataDir, { env: { JIWON_TAILSCALE_SCRIPT: join(root, 'test', 'fixtures', 'fake-tailscale'), FAKE_TAILSCALE_STATE: stateFile }, at });
+  t.after(async () => { server.child.kill(); await server.exited; await rm(dataDir, { recursive: true, force: true }); });
+  await waitForServer(at);
+  const app = { 'x-jiwon-ilji': '1' };
+  const status = async () => JSON.parse((await request('/api/phone', { headers: app, to: at })).text);
+  const turnOn = async () => JSON.parse((await request('/api/phone/serve', { method: 'POST', headers: app, to: at })).text);
+
+  assert.equal((await request('/api/phone', { to: at })).status, 403, '전용 헤더가 없으면 막는다');
+  assert.equal((await request('/api/phone/serve', { method: 'POST', headers: { ...app, origin: 'https://evil.example' }, to: at })).status, 403);
+  assert.deepEqual(await status(), { state: 'stopped' });
+
+  await setState({ running: true, needsApproval: true });
+  assert.deepEqual(await status(), { state: 'off', url: 'https://my-mac.tail1234.ts.net' });
+  // 처음 한 번은 HTTPS 허용 링크를 돌려준다(명령이 기다리는 동안 붙잡혀 있지 않는다).
+  assert.deepEqual(await turnOn(), { state: 'approve', link: 'https://login.tailscale.com/f/serve?node=fake123' });
+
+  await setState({ running: true });
+  assert.deepEqual(await turnOn(), { state: 'ready', url: 'https://my-mac.tail1234.ts.net' });
+  assert.deepEqual(await status(), { state: 'ready', url: 'https://my-mac.tail1234.ts.net' });
+
+  // 폰(Tailscale 주소)에서는 설정을 바꿀 수 없다.
+  assert.equal((await request('/api/phone/serve', { method: 'POST', host: 'my-mac.tail1234.ts.net', headers: { ...app, origin: 'https://my-mac.tail1234.ts.net' }, to: at })).status, 403);
+
+  // 그 주소를 다른 프로그램이 쓰고 있으면 덮어쓰지 않는다.
+  await setState({ running: true, proxy: 'http://127.0.0.1:3000' });
+  assert.equal((await status()).state, 'busy');
+  assert.equal((await turnOn()).state, 'busy');
+  assert.equal(JSON.parse(await readFile(stateFile, 'utf8')).proxy, 'http://127.0.0.1:3000');
+});
+
 test('앱 창 모드(--exit-when-closed): 창을 닫거나 신호가 끊기면 서버가 스스로 꺼진다', async t => {
   const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
   t.after(() => rm(dataDir, { recursive: true, force: true }));

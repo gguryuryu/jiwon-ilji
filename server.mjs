@@ -3,7 +3,7 @@ import { readFile, writeFile, rename, mkdir, rm, readdir, copyFile } from 'node:
 import { basename, dirname, join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lookup } from 'node:dns/promises';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { privateAddress, decode, meta, jobPosting, decodedHtml, normalizedDate, normalizedTime, normalizedEmployment, cleanOrganization, pageTitleParts, roleFromTitle, jobAlioFields, textDeadline, pageText, parseEventFields } from './lib/parse.mjs';
 import { createUpdater } from './lib/update.mjs';
@@ -291,17 +291,36 @@ const tailscaleCommands = process.platform === 'win32'
   : ['tailscale', '/usr/local/bin/tailscale', '/opt/homebrew/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'];
 let tailnetLookup = { at: -Infinity, name: Promise.resolve('') };
 
-async function readTailnetName() {
-  for (const command of tailscaleCommands) {
-    const output = await new Promise(resolve => execFile(command, ['status', '--json'], { timeout: 3000 }, (error, stdout) => resolve(error ? null : stdout)));
-    if (output === null) continue; // 이 자리에 없거나 실행하지 못했다.
-    try {
-      const status = JSON.parse(output);
-      return status.BackendState === 'Running' ? String(status.Self?.DNSName || '').replace(/\.$/, '').toLowerCase() : '';
-    } catch { return ''; }
+// 실행할 tailscale 명령 후보: [파일, 앞에 붙일 인자]. 시험할 때는 JIWON_TAILSCALE_SCRIPT의 가짜 명령(node 스크립트)을 쓴다.
+const tailscaleCandidates = () => process.env.JIWON_TAILSCALE_SCRIPT
+  ? [[process.execPath, [process.env.JIWON_TAILSCALE_SCRIPT]]]
+  : tailscaleCommands.map(command => [command, []]);
+let tailscaleCommand = null; // 마지막으로 실행에 성공한 후보
+
+// tailscale 명령을 실행한다. 어느 자리에도 없으면 null.
+async function runTailscale(args, timeout = 3000) {
+  for (const candidate of tailscaleCommand ? [tailscaleCommand, ...tailscaleCandidates()] : tailscaleCandidates()) {
+    const [file, prefix] = candidate;
+    const result = await new Promise(resolve => execFile(file, [...prefix, ...args], { timeout, windowsHide: true }, (error, stdout, stderr) => resolve({ error, stdout: String(stdout || ''), stderr: String(stderr || '') })));
+    if (result.error?.code === 'ENOENT') continue; // 이 자리에는 없다.
+    tailscaleCommand = candidate;
+    return result;
   }
-  return '';
+  return null;
 }
+
+// tailscale status → { running, name }. 명령이 없으면 null.
+async function readTailscaleStatus() {
+  const result = await runTailscale(['status', '--json']);
+  if (!result) return null;
+  try {
+    const status = JSON.parse(result.stdout);
+    const running = status.BackendState === 'Running';
+    return { running, name: running ? String(status.Self?.DNSName || '').replace(/\.$/, '').toLowerCase() : '' };
+  } catch { return { running: false, name: '' }; }
+}
+
+async function readTailnetName() { return (await readTailscaleStatus())?.name || ''; }
 
 function tailnetName() {
   if ('JIWON_TAILNET_HOST' in process.env) return Promise.resolve(process.env.JIWON_TAILNET_HOST.toLowerCase());
@@ -322,6 +341,45 @@ async function sameOrigin(request) {
   if (!origin || origin === `http://${request.headers.host}`) return true;
   const name = await tailnetName();
   return Boolean(name) && origin.toLowerCase() === `https://${name}`;
+}
+
+// ---------- 폰에서 열기: Tailscale 상태 확인과 연결 켜기(tailscale serve) ----------
+// state: missing(설치 안 됨) · stopped(꺼짐·로그인 전) · busy(그 주소를 다른 프로그램이 씀) · off(연결 꺼짐) · ready(폰에서 열 수 있음)
+async function phoneStatus() {
+  const status = await readTailscaleStatus();
+  if (!status) return { state: 'missing' };
+  if (!status.running || !status.name) return { state: 'stopped' };
+  tailnetLookup = { at: Date.now(), name: Promise.resolve(status.name) };
+  const serve = await runTailscale(['serve', 'status', '--json']);
+  let config = {};
+  try { config = JSON.parse(serve?.stdout || '{}') || {}; } catch { /* 설정이 없으면 빈 값 */ }
+  const proxy = String(config.Web?.[`${status.name}:443`]?.Handlers?.['/']?.Proxy || '');
+  const url = `https://${status.name}`;
+  if (!proxy) return { state: 'off', url };
+  const target = /^https?:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/?$/.exec(proxy)?.[1];
+  return target === String(port) ? { state: 'ready', url } : { state: 'busy', url, proxy };
+}
+
+// tailscale serve --bg 포트. 처음 한 번은 Tailscale 관리 화면에서 HTTPS를 허용하라는 링크를 띄우고 기다리므로,
+// 그 링크가 나오면 기다리지 않고 링크를 돌려준다(허용한 뒤 다시 누르면 켜진다).
+async function enablePhone() {
+  const before = await phoneStatus();
+  if (before.state !== 'off') return before;
+  const [file, prefix] = tailscaleCommand;
+  const outcome = await new Promise(resolve => {
+    let output = ''; let finished = false;
+    const finish = value => { if (finished) return; finished = true; clearTimeout(timer); child.kill(); resolve(value); };
+    const child = spawn(file, [...prefix, 'serve', '--bg', String(port)], { windowsHide: true });
+    const timer = setTimeout(() => finish({ output }), 20_000);
+    const read = chunk => { output += chunk; const link = /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/.exec(output)?.[0]; if (link) finish({ link }); };
+    child.stdout.on('data', read); child.stderr.on('data', read);
+    child.on('error', () => finish({ output }));
+    child.on('close', () => finish({ output }));
+  });
+  if (outcome.link) return { state: 'approve', link: outcome.link };
+  const after = await phoneStatus();
+  if (after.state === 'off') return { ...after, error: '연결을 켜지 못했어요. 잠시 후 다시 눌러 주세요.' };
+  return after;
 }
 
 // 이 컴퓨터가 아니라 폰(Tailscale)에서 온 요청인지.
@@ -438,6 +496,13 @@ const server = http.createServer(async (request, response) => {
     }
     if (url.pathname === '/api/files' || url.pathname.startsWith('/api/files/')) return handleFiles(request, response, url);
     if (url.pathname === '/api/data' && request.method === 'GET') return sendJson(response, 200, await loadData());
+    // 폰에서 열기 설정은 이 컴퓨터의 앱 화면에서만 바꾼다.
+    if (url.pathname === '/api/phone' || url.pathname === '/api/phone/serve') {
+      if (fromPhone(request) || !await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
+      if (url.pathname === '/api/phone' && request.method === 'GET') return sendJson(response, 200, await phoneStatus());
+      if (url.pathname === '/api/phone/serve' && request.method === 'POST') return sendJson(response, 200, await enablePhone());
+      return sendJson(response, 404, { error: '찾을 수 없습니다.' });
+    }
     if (url.pathname === '/api/ping' && request.method === 'POST') return presence(request, response, 'ping');
     if (url.pathname === '/api/bye' && request.method === 'POST') return presence(request, response, 'bye');
     if (url.pathname === '/api/data' && request.method === 'PUT') {

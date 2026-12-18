@@ -1,0 +1,27 @@
+// 시험용 가짜 tailscale 명령(node로 실행, package.json의 type: module이라 ES 모듈로 읽힌다). 상태는 FAKE_TAILSCALE_STATE 파일(JSON)에 둔다.
+// { running, needsApproval, proxy }: 켜져 있는지, 처음 HTTPS 허용이 필요한지, serve가 이어 주는 주소
+// 확장자를 붙이지 않은 것은 `node --test`가 test 폴더의 .js·.mjs 파일을 모두 시험 파일로 돌리기 때문이다.
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const file = process.env.FAKE_TAILSCALE_STATE;
+const state = JSON.parse(readFileSync(file, 'utf8'));
+const name = 'my-mac.tail1234.ts.net';
+const args = process.argv.slice(2).join(' ');
+
+if (args === 'status --json') {
+  console.log(JSON.stringify({ BackendState: state.running ? 'Running' : 'Stopped', Self: { DNSName: state.running ? `${name}.` : '' } }));
+} else if (args === 'serve status --json') {
+  console.log(JSON.stringify(state.proxy ? { TCP: { 443: { HTTPS: true } }, Web: { [`${name}:443`]: { Handlers: { '/': { Proxy: state.proxy } } } } } : {}));
+} else if (args.startsWith('serve --bg ')) {
+  if (state.needsApproval) {
+    // 진짜 명령처럼 링크를 보여 주고 허용될 때까지 기다린다.
+    console.log('Serve is not enabled on your tailnet.\nTo enable, visit:\n\n         https://login.tailscale.com/f/serve?node=fake123\n');
+    setTimeout(() => {}, 60000);
+  } else {
+    state.proxy = `http://127.0.0.1:${args.split(' ')[2]}`;
+    writeFileSync(file, JSON.stringify(state));
+    console.log(`Available within your tailnet:\n\nhttps://${name}/\n|-- proxy ${state.proxy}`);
+  }
+} else {
+  process.exitCode = 1;
+}
