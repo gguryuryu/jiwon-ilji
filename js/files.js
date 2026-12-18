@@ -47,7 +47,7 @@ export async function uploadFiles(item, fileList) {
 async function openFile(id) {
   const response = await fetch(`/api/files/${encodeURIComponent(id)}/open`, { method: 'POST', headers: appHeaders }).catch(() => null);
   if (response?.status === 404) showToast('파일을 찾을 수 없어요. 다른 컴퓨터에서 올린 파일은 그 컴퓨터에만 있어요.');
-  else if (!response?.ok) showToast('파일을 열지 못했어요.');
+  else if (!response?.ok) showToast((await response?.json().catch(() => null))?.error || '파일을 열지 못했어요.');
 }
 
 function removeFile(item, id) {

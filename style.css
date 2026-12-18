@@ -5965,3 +5965,114 @@ button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allo
   .peek,
   .sidebar-collapsed .peek { width: min(660px, calc(100vw - 56px)); }
 }
+
+/* ---------- 폰(600px 이하): 폰 전용 배치 ----------
+   왼쪽 아이콘 메뉴는 아래쪽 탭 막대로 옮기고, 앱 이름과 백업·밝기·업데이트 버튼은 화면 맨 위 한 줄에 둔다.
+   공고 표는 한 공고씩 카드로, 입력 창은 아래에서 올라오는 판으로 보여 준다. */
+@media (max-width: 600px) {
+  .app-shell,
+  .sidebar-collapsed .app-shell { position: relative; display: block; }
+  .sidebar,
+  .sidebar-collapsed .sidebar { display: contents; }
+
+  /* 맨 위 한 줄: 왼쪽 앱 이름, 오른쪽 버튼(스크롤하면 함께 올라간다) */
+  .sidebar button.brand { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 12px; z-index: 5; width: auto; height: 36px; margin: 0; padding: 0 6px 0 2px; gap: 8px; }
+  .sidebar .brand .brand-name { display: inline; position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 15px; }
+  .sidebar-foot { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 8px; z-index: 5; flex-direction: row; gap: 0; margin: 0; padding: 0; border: 0; }
+  .sidebar-foot .side-action { width: 38px; height: 36px; }
+  .side-more .menu-panel { position: absolute; top: 40px; right: 0; bottom: auto; left: auto; }
+  .update-state:not([hidden]) { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: none; }
+
+  /* 아래쪽 탭 막대 */
+  .primary-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 5px 6px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--sidebar); }
+  .primary-nav button { flex-direction: column; justify-content: center; width: auto; height: 52px; padding: 0; gap: 3px; border-radius: 10px; }
+  .primary-nav button .icon { width: 20px; height: 20px; }
+  .primary-nav button > span:not(.nav-count) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 10.5px; line-height: 1; letter-spacing: -0.01em; }
+  .primary-nav .nav-count { display: none; }
+
+  main,
+  main.detail-page { padding: calc(62px + env(safe-area-inset-top)) 16px calc(88px + env(safe-area-inset-bottom)); }
+  .page-title { font-size: 26px; }
+  .page-header { margin-bottom: 14px; }
+  #toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+  /* 검색과 새 공고 버튼은 한 줄에, 검색 칸이 남는 폭을 채운다. */
+  .view-actions { display: flex; gap: 8px; min-width: 0; }
+  .view-actions > * { flex: none; }
+  .view-actions .search-box { flex: 1; min-width: 0; }
+  .search-box kbd { display: none; }
+
+  /* 공고 표 → 카드: 1줄 회사·진행 상태, 2줄 직무·다음 일정 */
+  .posting-table,
+  .posting-table tbody { display: block; width: 100%; min-width: 0; }
+  .posting-table thead,
+  .posting-table .group-gap { display: none; }
+  .posting-table tr { display: block; }
+  .posting-table td { display: block; height: auto; padding: 0; border: 0; }
+  .posting-table tr.data-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title status" "role date"; align-items: center; gap: 4px 12px; padding: 12px 2px; border-bottom: 1px solid var(--border); }
+  .posting-table tr.data-row > td { height: auto; min-height: 0; }
+  .posting-table tr.data-row > td:nth-child(1) { grid-area: title; min-width: 0; }
+  .posting-table tr.data-row > td:nth-child(2) { grid-area: role; min-width: 0; }
+  .posting-table tr.data-row > td:nth-child(3) { grid-area: status; justify-self: end; }
+  .posting-table tr.data-row > .date-cell { grid-area: date; justify-self: end; }
+  .posting-table tr.data-row > :is(.c-emp, .c-link, .c-essay) { display: none; }
+  .posting-table .row-title { width: 100%; height: auto; padding: 0; font-size: 15.5px; font-weight: 600; }
+  .posting-table .open-hint { display: none; }
+  .posting-table .role-cell .cell-edit { width: 100%; height: auto; min-height: 0; padding: 0; color: var(--text-2); font-size: 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .posting-table .schedule { flex-direction: row; align-items: center; gap: 6px; font-size: 12.5px; }
+  .posting-table .group-row td { padding: 18px 0 4px; }
+  .posting-table .add-row td { padding: 6px 0; }
+
+  /* 달력 제목 줄: 한 줄에 제목 · 달 이동 · 가져오기 버튼 */
+  main.calendar-page { padding: calc(56px + env(safe-area-inset-top)) 12px calc(88px + env(safe-area-inset-bottom)); }
+  .calendar-head { margin: 0 -12px; padding: 6px 12px 0; }
+  .calendar-toolbar { flex-wrap: nowrap; gap: 0; }
+  .calendar-title { flex: none; font-size: 19px; margin-right: 2px; }
+  .calendar-toolbar :is(button, .icon-button) { flex: none; }
+  .calendar-weekdays { min-width: 0; }
+  .calendar-weekdays span { padding: 0 0 6px; text-align: center; }
+
+  /* 입력 창: 화면 아래에서 올라오는 판 */
+  .form-dialog,
+  .event-dialog { width: 100%; max-width: 100%; max-height: 92dvh; margin: auto 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); overflow: auto; border-radius: 16px 16px 0 0; }
+
+  .peek,
+  .sidebar-collapsed .peek { width: 100%; }
+}
+
+/* 폰 달력(js/calendar.js의 renderPhoneCalendar): 칸에는 날짜와 색 점만, 고른 날의 일정은 아래 목록으로 */
+.phone-calendar { --ev: #5aa7f0; }
+.phone-calendar .next { --ev: #b48ce6; }
+.phone-calendar .google { --ev: #4dab9a; }
+.phone-calendar .alio { --ev: #e8835a; }
+.phone-calendar .external { --ev: #d9a54a; }
+.phone-calendar .personal { --ev: #8a8a8a; }
+:root[data-theme="light"] .phone-calendar { --ev: #1f6fc4; }
+:root[data-theme="light"] .phone-calendar .next { --ev: #7c4fc0; }
+:root[data-theme="light"] .phone-calendar .google { --ev: #2b7a6c; }
+:root[data-theme="light"] .phone-calendar .alio { --ev: #b4532a; }
+:root[data-theme="light"] .phone-calendar .external { --ev: #96701e; }
+:root[data-theme="light"] .phone-calendar .personal { --ev: #808080; }
+.m-month { touch-action: pan-y; }
+.m-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; padding-top: 4px; }
+.m-day { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 50px; padding: 4px 0 0; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.m-date { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 15px; font-variant-numeric: tabular-nums; }
+.m-day.sunday .m-date { color: var(--sunday); }
+.m-day.saturday .m-date { color: var(--saturday); }
+.m-day.past .m-date { opacity: .55; }
+.m-day.today .m-date { color: var(--accent); font-weight: 700; opacity: 1; }
+.m-day.selected .m-date { background: var(--text); color: var(--bg); font-weight: 650; opacity: 1; }
+.m-day.today.selected .m-date { background: var(--accent); color: #fff; }
+.m-dots { display: flex; gap: 3px; height: 5px; }
+.m-dots .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ev); }
+.m-day-list { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.m-day-list h2 { margin: 0 0 10px; font-size: 15px; font-weight: 650; }
+.m-event { display: grid; grid-template-columns: 8px auto minmax(0, 1fr); grid-template-areas: "dot kind name" ". sub sub"; align-items: center; column-gap: 8px; row-gap: 3px; width: 100%; margin-bottom: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.m-event:active { background: var(--surface-2); }
+.m-event .dot { grid-area: dot; width: 8px; height: 8px; border-radius: 50%; background: var(--ev); }
+.m-event-kind { grid-area: kind; color: var(--ev); font-size: 13px; font-weight: 650; white-space: nowrap; }
+.m-event-name { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+.m-event-sub { grid-area: sub; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 13px; }
+.m-empty { margin: 0; padding: 6px 0 4px; color: var(--text-3); font-size: 14px; }
+.m-upcoming { margin: 14px 0 8px; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.phone-calendar .calendar-legend { position: static; margin: 18px 0 0; padding: 12px 0 0; box-shadow: none; border-top: 1px solid var(--border); background: none; }

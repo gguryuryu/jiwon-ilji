@@ -281,8 +281,54 @@ const filesDir = join(dirname(dataPath), 'files');
 const fileLimit = 50 * 1024 * 1024;
 const fileIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// ---------- 폰에서 쓰기(Tailscale) ----------
+// 이 컴퓨터(127.0.0.1) 말고는 이 컴퓨터의 Tailscale 이름(예: my-mac.tail1234.ts.net)으로 온 요청만 받는다.
+// 폰은 `tailscale serve`가 이어 주는 https 주소로 들어온다. 이름은 tailscale 명령으로 알아내고 30초 동안 기억한다.
+// 시험할 때는 JIWON_TAILNET_HOST로 이름을 정한다(빈 값이면 Tailscale을 쓰지 않음).
+const loopbackHost = /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i;
+const tailscaleCommands = process.platform === 'win32'
+  ? ['tailscale', 'C:\\Program Files\\Tailscale\\tailscale.exe']
+  : ['tailscale', '/usr/local/bin/tailscale', '/opt/homebrew/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'];
+let tailnetLookup = { at: -Infinity, name: Promise.resolve('') };
+
+async function readTailnetName() {
+  for (const command of tailscaleCommands) {
+    const output = await new Promise(resolve => execFile(command, ['status', '--json'], { timeout: 3000 }, (error, stdout) => resolve(error ? null : stdout)));
+    if (output === null) continue; // 이 자리에 없거나 실행하지 못했다.
+    try {
+      const status = JSON.parse(output);
+      return status.BackendState === 'Running' ? String(status.Self?.DNSName || '').replace(/\.$/, '').toLowerCase() : '';
+    } catch { return ''; }
+  }
+  return '';
+}
+
+function tailnetName() {
+  if ('JIWON_TAILNET_HOST' in process.env) return Promise.resolve(process.env.JIWON_TAILNET_HOST.toLowerCase());
+  if (Date.now() - tailnetLookup.at > 30_000) tailnetLookup = { at: Date.now(), name: readTailnetName() };
+  return tailnetLookup.name;
+}
+
+async function allowedHost(request) {
+  const host = String(request.headers.host || '').toLowerCase();
+  if (loopbackHost.test(host)) return true;
+  const name = await tailnetName();
+  return Boolean(name) && host.replace(/:\d+$/, '') === name;
+}
+
+// 요청을 보낸 화면이 이 앱인지: 같은 주소이거나, 폰에서 Tailscale 주소로 연 이 앱 화면이다.
+async function sameOrigin(request) {
+  const origin = request.headers.origin;
+  if (!origin || origin === `http://${request.headers.host}`) return true;
+  const name = await tailnetName();
+  return Boolean(name) && origin.toLowerCase() === `https://${name}`;
+}
+
+// 이 컴퓨터가 아니라 폰(Tailscale)에서 온 요청인지.
+const fromPhone = request => !loopbackHost.test(request.headers.host || '') || Boolean(request.headers.origin && request.headers.origin !== `http://${request.headers.host}`);
+
 // 파일을 바꾸는 요청은 앱 화면만 보낼 수 있다(전용 헤더 + 다른 사이트에서 온 요청 거절).
-const fromApp = request => request.headers['x-jiwon-ilji'] === '1' && (!request.headers.origin || request.headers.origin === `http://${request.headers.host}`);
+const fromApp = async request => request.headers['x-jiwon-ilji'] === '1' && await sameOrigin(request);
 
 // 폴더 경로나 윈도우에서 못 쓰는 글자를 빼고, 너무 길면 확장자는 남기고 줄인다.
 function safeFileName(raw) {
@@ -319,7 +365,7 @@ function openWithDefaultApp(path) {
 }
 
 async function handleFiles(request, response, url) {
-  if (!fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
+  if (!await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
   const [, , , id = '', action = ''] = url.pathname.split('/');
   if (!id && request.method === 'POST') {
     try { return sendJson(response, 200, await saveUpload(request, url.searchParams.get('name'))); }
@@ -327,7 +373,11 @@ async function handleFiles(request, response, url) {
   }
   const path = await storedFile(id);
   if (!path) return sendJson(response, 404, { error: '파일을 찾을 수 없어요.' });
-  if (action === 'open' && request.method === 'POST') { openWithDefaultApp(path); return sendJson(response, 200, { ok: true }); }
+  if (action === 'open' && request.method === 'POST') {
+    // 폰에서 누르면 컴퓨터 화면에 파일이 열려 버리므로 막는다.
+    if (fromPhone(request)) return sendJson(response, 409, { error: '첨부 파일은 컴퓨터에서 열어 주세요. 폰에서는 아직 열 수 없어요.' });
+    openWithDefaultApp(path); return sendJson(response, 200, { ok: true });
+  }
   if (!action && request.method === 'DELETE') { await rm(join(filesDir, id), { recursive: true, force: true }); return sendJson(response, 200, { ok: true }); }
   return sendJson(response, 404, { error: '찾을 수 없습니다.' });
 }
@@ -376,10 +426,10 @@ async function presence(request, response, kind) {
 
 const server = http.createServer(async (request, response) => {
   try {
-    if (!/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(request.headers.host || '')) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
+    if (!await allowedHost(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
     const url = new URL(request.url, 'http://127.0.0.1');
     if (url.pathname === '/api/update' && request.method === 'POST') {
-      if (request.headers['x-jiwon-ilji'] !== '1' || (request.headers.origin && request.headers.origin !== `http://${request.headers.host}`)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
+      if (!await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
       if (updateTask) return sendJson(response, 409, { error: '이미 업데이트 중이에요. 잠시 기다려 주세요.' });
       updateTask = pullUpdate();
       try { return sendJson(response, 200, await updateTask); }
@@ -454,7 +504,7 @@ const server = http.createServer(async (request, response) => {
       return sendJson(response, 200, { items: alioCache.items, fetchedAt: alioCache.at });
     }
     // 공고 읽기는 서버가 바깥 사이트에 접속하므로, 다른 웹사이트가 이 앱을 시켜 접속하게 하지 못하도록 앱 화면의 요청만 받는다.
-    if ((url.pathname === '/api/event-fields' || url.pathname === '/api/preview') && !fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
+    if ((url.pathname === '/api/event-fields' || url.pathname === '/api/preview') && !await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
     if (url.pathname === '/api/event-fields' && request.method === 'POST') {
       return sendJson(response, 200, await eventFields(await readBody(request)));
     }

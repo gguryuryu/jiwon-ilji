@@ -2,7 +2,10 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="지원일지">
   <meta name="color-scheme" content="dark light">
   <script>
     // 화면 밝기(어둡게·밝게·시스템 설정 따름)를 그리기 전에 적용해, 켤 때 다른 색이 번쩍이지 않게 한다.
@@ -11,6 +14,8 @@
       try { mode = localStorage.getItem('theme') || 'dark'; } catch { /* 저장소를 못 쓰면 어두운 화면 */ }
       const light = mode === 'light' || (mode === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
       document.documentElement.dataset.theme = light ? 'light' : 'dark';
+      // 아이폰은 글자가 16px보다 작은 입력 칸을 누르면 화면을 확대해 버린다. 손가락으로 확대하는 기능은 그대로 남는다.
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
     })();
   </script>
   <title>지원일지</title>

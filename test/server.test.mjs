@@ -25,7 +25,7 @@ function request(path, { method = 'GET', body = null, host = `127.0.0.1:${port}`
 }
 
 function startServer(dataDir, { args = [], env = {}, at = port } = {}) {
-  const child = spawn(process.execPath, ['server.mjs', ...args], { cwd: root, env: { ...process.env, PORT: String(at), JOB_TRACKER_DATA_PATH: join(dataDir, 'job-search.json'), ...env } });
+  const child = spawn(process.execPath, ['server.mjs', ...args], { cwd: root, env: { ...process.env, PORT: String(at), JOB_TRACKER_DATA_PATH: join(dataDir, 'job-search.json'), JIWON_TAILNET_HOST: '', ...env } });
   let output = '';
   child.stdout.on('data', chunk => { output += chunk; });
   child.stderr.on('data', chunk => { output += chunk; });
@@ -122,6 +122,35 @@ test('서버: 화면 파일, 저장 충돌, 경로·호스트 차단, 중복 실
     assert.equal(await second.exited, 0);
     assert.match(second.output(), /이미 실행 중/);
   });
+});
+
+test('폰에서 쓰기(Tailscale): 이 컴퓨터의 Tailscale 이름으로 온 요청만 받는다', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
+  const at = port + 103;
+  const name = 'my-mac.tail1234.ts.net';
+  const server = startServer(dataDir, { env: { JIWON_TAILNET_HOST: name }, at });
+  t.after(async () => { server.child.kill(); await server.exited; await rm(dataDir, { recursive: true, force: true }); });
+  await waitForServer(at);
+  const phone = { 'x-jiwon-ilji': '1', origin: `https://${name}` };
+
+  assert.equal((await request('/api/data', { host: name, to: at })).status, 200);
+  assert.equal((await request('/', { host: name.toUpperCase(), to: at })).status, 200);
+  for (const host of ['other.tail1234.ts.net', `${name}.evil.example`, 'evil.example']) assert.equal((await request('/api/data', { host, to: at })).status, 403, host);
+
+  const event = { title: '면접', startDate: '2026-07-10' };
+  assert.equal((await request('/api/event-fields', { method: 'POST', body: event, host: name, headers: phone, to: at })).status, 200);
+  // tailscale serve가 Host를 127.0.0.1로 바꿔 넘겨도 폰 화면의 요청은 받는다.
+  assert.equal((await request('/api/event-fields', { method: 'POST', body: event, headers: phone, to: at })).status, 200);
+  for (const origin of ['https://evil.example', 'https://other.tail1234.ts.net', `https://${name}.evil.example`]) {
+    assert.equal((await request('/api/event-fields', { method: 'POST', body: event, host: name, headers: { ...phone, origin }, to: at })).status, 403, origin);
+  }
+
+  // 폰에서 첨부 파일을 올릴 수는 있지만, 열기를 누르면 컴퓨터 화면에 열지 않고 안내한다.
+  const uploaded = await request('/api/files?name=a.pdf', { method: 'POST', body: Buffer.from('%PDF'), host: name, headers: { ...phone, 'content-type': 'application/octet-stream' }, to: at });
+  assert.equal(uploaded.status, 200);
+  const opened = await request(`/api/files/${JSON.parse(uploaded.text).id}/open`, { method: 'POST', host: name, headers: phone, to: at });
+  assert.equal(opened.status, 409);
+  assert.match(JSON.parse(opened.text).error, /컴퓨터에서 열어/);
 });
 
 test('앱 창 모드(--exit-when-closed): 창을 닫거나 신호가 끊기면 서버가 스스로 꺼진다', async t => {

@@ -85,9 +85,9 @@ const inBounds = key => key >= addMonth(thisMonth(), -24) && key <= addMonth(thi
 let range = null;
 let calendarObserver = null;
 
-export function stepMonth(delta) { scrollToMonth(addMonth(monthKey(shown), delta)); }
+export function stepMonth(delta) { if (isPhone()) { showPhoneMonth(addMonth(phoneMonth || thisMonth(), delta)); return; } scrollToMonth(addMonth(monthKey(shown), delta)); }
 
-export function showThisMonth() { scrollToMonth(thisMonth()); }
+export function showThisMonth() { if (isPhone()) { showPhoneMonth(thisMonth()); return; } scrollToMonth(thisMonth()); }
 
 export function togglePersonalEvents() {
   showPersonalEvents = !showPersonalEvents;
@@ -135,20 +135,109 @@ function monthsInRange() {
   return months;
 }
 
+const weekdayNames = ['일', '월', '화', '수', '목', '금', '토'];
+
+// 달력 제목 줄(제목 · 달 이동 · 가져오기 버튼)과 요일 줄
+function calendarHeadHtml(title) {
+  const weekdays = weekdayNames;
+  return `<div class="calendar-head"><div class="calendar-toolbar"><h1 class="calendar-title" id="calendar-title">${title}</h1><div class="month-nav"><button type="button" class="icon-button" data-action="prev-month" aria-label="이전 달">${icon('chevron-left')}</button><button type="button" class="ghost-button" data-action="today">오늘</button><button type="button" class="icon-button" data-action="next-month" aria-label="다음 달">${icon('chevron-right')}</button></div><span class="spacer"></span><span class="source-note" id="calendar-status" role="status"></span><button type="button" class="ghost-button" data-action="import-ics" aria-label="파일 가져오기" title="파일 가져오기">${icon('upload')}<span class="btn-label">파일 가져오기</span></button><button type="button" class="ghost-button" data-action="alio-settings" title="잡알리오 공고 받기">${icon('download')}<span class="btn-label">잡알리오</span></button><button type="button" class="secondary-button" data-action="calendar-settings" aria-label="${calendarState.connected ? '구글 캘린더' : '구글 캘린더 연결'}" title="${calendarState.connected ? '구글 캘린더' : '구글 캘린더 연결'}">${icon('calendar')}<span class="btn-label">${calendarState.connected ? '구글 캘린더' : '구글 캘린더 연결'}</span></button><input type="file" id="ics-file" accept=".ics,text/calendar" hidden></div>
+    <div class="calendar-weekdays" aria-hidden="true">${weekdays.map((day, index) => `<span class="${index === 0 ? 'sunday' : index === 6 ? 'saturday' : ''}">${day}</span>`).join('')}</div></div>`;
+}
+
+function calendarLegendHtml() {
+  return `<div class="calendar-legend"><span class="legend-item deadline"><span class="dot"></span>접수 마감</span><span class="legend-item next"><span class="dot"></span>면접·결과 일정</span>${calendarState.connected || data.calendarEvents.some(event => event.source === 'google') ? '<span class="legend-item google"><span class="dot"></span>캘린더 공고 (담기 전)</span>' : ''}${data.calendarEvents.some(event => event.source === 'alio') ? '<span class="legend-item alio"><span class="dot"></span>잡알리오 공고 (담기 전)</span>' : ''}${data.calendarEvents.some(event => !isPostingEvent(event)) ? `<span class="legend-item personal"><span class="dot"></span>개인 일정</span><button type="button" class="legend-toggle" data-action="toggle-personal">${showPersonalEvents ? '개인 일정 숨기기' : '개인 일정 보기'}</button>` : ''}${data.calendarEvents.some(event => event.source === 'external') ? '<span class="legend-item external"><span class="dot"></span>파일에서 가져온 일정</span>' : ''}</div>`;
+}
+
 export function renderCalendar() {
   // 다른 화면에서 들어오면 이번 달부터 시작한다. 달력 안에서 다시 그릴 때는 보던 범위를 유지한다.
   const entering = !main.classList.contains('calendar-page');
   if (entering || !range) { shown = new Date(new Date().getFullYear(), new Date().getMonth(), 1); range = { start: thisMonth(), end: addMonth(thisMonth(), 1) }; }
-  const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+  if (isPhone()) { calendarObserver?.disconnect(); renderPhoneCalendar(entering); return; }
   const map = eventMap();
   main.className = 'calendar-page';
-  main.innerHTML = `<div class="calendar-head"><div class="calendar-toolbar"><h1 class="calendar-title" id="calendar-title">${shown.getFullYear()}년 ${shown.getMonth() + 1}월</h1><div class="month-nav"><button type="button" class="icon-button" data-action="prev-month" aria-label="이전 달">${icon('chevron-left')}</button><button type="button" class="ghost-button" data-action="today">오늘</button><button type="button" class="icon-button" data-action="next-month" aria-label="다음 달">${icon('chevron-right')}</button></div><span class="spacer"></span><span class="source-note" id="calendar-status" role="status"></span><button type="button" class="ghost-button" data-action="import-ics" aria-label="파일 가져오기" title="파일 가져오기">${icon('upload')}<span class="btn-label">파일 가져오기</span></button><button type="button" class="ghost-button" data-action="alio-settings" title="잡알리오 공고 받기">${icon('download')}<span class="btn-label">잡알리오</span></button><button type="button" class="secondary-button" data-action="calendar-settings" aria-label="${calendarState.connected ? '구글 캘린더' : '구글 캘린더 연결'}" title="${calendarState.connected ? '구글 캘린더' : '구글 캘린더 연결'}">${icon('calendar')}<span class="btn-label">${calendarState.connected ? '구글 캘린더' : '구글 캘린더 연결'}</span></button><input type="file" id="ics-file" accept=".ics,text/calendar" hidden></div>
-    <div class="calendar-weekdays" aria-hidden="true">${weekdays.map((day, index) => `<span class="${index === 0 ? 'sunday' : index === 6 ? 'saturday' : ''}">${day}</span>`).join('')}</div></div>
-    <div class="calendar-wrap"><div class="calendar-sentinel" data-edge="start"></div><div class="calendar-months" id="calendar-months">${monthsInRange().map(key => monthHtml(key, map)).join('')}</div><div class="calendar-sentinel" data-edge="end"></div></div><div class="calendar-legend"><span class="legend-item deadline"><span class="dot"></span>접수 마감</span><span class="legend-item next"><span class="dot"></span>면접·결과 일정</span>${calendarState.connected || data.calendarEvents.some(event => event.source === 'google') ? '<span class="legend-item google"><span class="dot"></span>캘린더 공고 (담기 전)</span>' : ''}${data.calendarEvents.some(event => event.source === 'alio') ? '<span class="legend-item alio"><span class="dot"></span>잡알리오 공고 (담기 전)</span>' : ''}${data.calendarEvents.some(event => !isPostingEvent(event)) ? `<span class="legend-item personal"><span class="dot"></span>개인 일정</span><button type="button" class="legend-toggle" data-action="toggle-personal">${showPersonalEvents ? '개인 일정 숨기기' : '개인 일정 보기'}</button>` : ''}${data.calendarEvents.some(event => event.source === 'external') ? '<span class="legend-item external"><span class="dot"></span>파일에서 가져온 일정</span>' : ''}</div>`;
+  main.innerHTML = `${calendarHeadHtml(`${shown.getFullYear()}년 ${shown.getMonth() + 1}월`)}
+    <div class="calendar-wrap"><div class="calendar-sentinel" data-edge="start"></div><div class="calendar-months" id="calendar-months">${monthsInRange().map(key => monthHtml(key, map)).join('')}</div><div class="calendar-sentinel" data-edge="end"></div></div>${calendarLegendHtml()}`;
   $('#ics-file').addEventListener('change', importIcs);
   updateCalendarStatus();
   watchCalendarEdges();
 }
+
+// ---------- 폰(600px 이하): 한 달 달력에는 점만 찍고, 고른 날의 일정은 아래 목록으로 ----------
+// 좁은 칸에 회사 이름을 넣으면 '한국해…'처럼 잘려 알아볼 수 없어서, 이름은 아래 목록에서 크게 보여 준다.
+const phoneQuery = window.matchMedia('(max-width: 600px)');
+const isPhone = () => phoneQuery.matches;
+let phoneMonth = null; let phoneDay = null;
+
+// 이번 달이면 오늘, 다른 달이면 그 달의 첫 일정 날(없으면 1일)을 고른다.
+function defaultDay(key, map) {
+  if (key === thisMonth()) return todayKey();
+  return [...map.keys()].filter(day => day.startsWith(`${key}-`)).sort()[0] || `${key}-01`;
+}
+
+function phoneGridHtml(key, map) {
+  const [year, monthNumber] = key.split('-').map(Number);
+  const offset = new Date(year, monthNumber - 1, 1).getDay(); const days = new Date(year, monthNumber, 0).getDate();
+  const today = todayKey();
+  let cells = '<span class="m-day outside" aria-hidden="true"></span>'.repeat(offset);
+  for (let day = 1; day <= days; day++) {
+    const dayKey = `${key}-${String(day).padStart(2, '0')}`; const events = map.get(dayKey) || []; const weekday = (offset + day - 1) % 7;
+    const classes = ['m-day', dayKey === today ? 'today' : '', dayKey === phoneDay ? 'selected' : '', dayKey < today ? 'past' : '', weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : ''].filter(Boolean).join(' ');
+    // 같은 종류는 점 하나로, 최대 세 개까지
+    const dots = [...new Set(events.map(eventClass))].slice(0, 3).map(kind => `<span class="dot ${kind}"></span>`).join('');
+    cells += `<button type="button" class="${classes}" data-action="pick-day" data-date="${dayKey}" aria-pressed="${dayKey === phoneDay}" aria-label="${escapeHtml(formatDateLong(dayKey))}${events.length ? `, 일정 ${events.length}개` : ''}"><span class="m-date">${day}</span><span class="m-dots" aria-hidden="true">${dots}</span></button>`;
+  }
+  return `<div class="m-grid">${cells}</div>`;
+}
+
+const byTime = (a, b) => (shownTime(a) || '').localeCompare(shownTime(b) || '');
+
+function phoneEventHtml(event, { withDate = false } = {}) {
+  const sub = [withDate ? formatDateLong(event.date) : '', event.source === 'local' ? event.description : '', shownTime(event)].filter(Boolean).join(' · ');
+  return `<button type="button" class="m-event ${eventClass(event)}" data-action="open-event" data-id="${escapeHtml(event.id)}"><span class="dot" aria-hidden="true"></span><span class="m-event-kind">${escapeHtml(eventKindLabel(event))}</span><span class="m-event-name">${escapeHtml(eventShort(event))}</span>${sub ? `<span class="m-event-sub">${escapeHtml(sub)}</span>` : ''}</button>`;
+}
+
+// 고른 날의 일정. 그날이 비어 있으면 그 뒤로 다가오는 일정을 몇 개 함께 보여 준다.
+function phoneDayHtml(map) {
+  const events = [...(map.get(phoneDay) || [])].sort(byTime);
+  if (events.length) return `<section class="m-day-list" aria-live="polite"><h2>${escapeHtml(formatDateLong(phoneDay))}</h2>${events.map(event => phoneEventHtml(event)).join('')}</section>`;
+  const upcoming = [...map.keys()].filter(day => day > phoneDay).sort().flatMap(day => [...map.get(day)].sort(byTime)).slice(0, 5);
+  return `<section class="m-day-list" aria-live="polite"><h2>${escapeHtml(formatDateLong(phoneDay))}</h2><p class="m-empty">이 날은 일정이 없어요.</p>${upcoming.length ? `<h3 class="m-upcoming">다가오는 일정</h3>${upcoming.map(event => phoneEventHtml(event, { withDate: true })).join('')}` : ''}</section>`;
+}
+
+function renderPhoneCalendar(entering) {
+  const map = eventMap();
+  if (entering || !phoneMonth) { phoneMonth = thisMonth(); phoneDay = todayKey(); }
+  const [year, month] = phoneMonth.split('-').map(Number);
+  shown = new Date(year, month - 1, 1);
+  main.className = 'calendar-page phone-calendar';
+  main.innerHTML = `${calendarHeadHtml(`${year}년 ${month}월`)}<div class="m-month">${phoneGridHtml(phoneMonth, map)}</div>${phoneDayHtml(map)}${calendarLegendHtml()}`;
+  $('#ics-file').addEventListener('change', importIcs);
+  updateCalendarStatus();
+  // 달력을 옆으로 밀면 이전·다음 달로 넘긴다.
+  const month$ = main.querySelector('.m-month'); let touch = null;
+  month$.addEventListener('touchstart', event => { const point = event.touches[0]; touch = { x: point.clientX, y: point.clientY }; }, { passive: true });
+  month$.addEventListener('touchend', event => {
+    if (!touch) return; const point = event.changedTouches[0]; const dx = point.clientX - touch.x; const dy = point.clientY - touch.y; touch = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) stepMonth(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+
+function showPhoneMonth(key) {
+  if (!inBounds(key)) return;
+  phoneMonth = key; phoneDay = defaultDay(key, eventMap());
+  renderPhoneCalendar(false);
+}
+
+// 날짜를 누르면 표시만 옮기고 아래 목록을 바꾼다(달력 전체를 다시 그리지 않음).
+export function pickDay(date) {
+  if (!isPhone() || !dateValue(date)) return;
+  phoneDay = date;
+  main.querySelectorAll('.m-day[data-date]').forEach(cell => { const on = cell.dataset.date === date; cell.classList.toggle('selected', on); cell.setAttribute('aria-pressed', on); });
+  main.querySelector('.m-day-list')?.replaceWith(Object.assign(document.createElement('template'), { innerHTML: phoneDayHtml(eventMap()) }).content);
+}
+
+// 창 폭이 폰과 컴퓨터 사이를 넘나들면 알맞은 달력으로 다시 그린다.
+phoneQuery.addEventListener('change', () => { if (view === 'calendar') { range = null; phoneMonth = null; renderCalendar(); } });
 
 // 달 하나를 위나 아래에 붙인다. 위에 붙일 때는 붙인 만큼 스크롤을 내려 보던 자리를 지킨다.
 function addMonthAt(edge) {
@@ -207,7 +296,7 @@ function currentMonthInView() {
 let titleFrame = 0;
 
 window.addEventListener('scroll', () => {
-  if (view !== 'calendar' || titleFrame) return;
+  if (view !== 'calendar' || titleFrame || isPhone()) return;
   titleFrame = requestAnimationFrame(() => {
     titleFrame = 0;
     const key = currentMonthInView(); if (!key) return;
