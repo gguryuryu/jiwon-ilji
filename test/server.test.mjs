@@ -124,6 +124,57 @@ test('서버: 화면 파일, 저장 충돌, 경로·호스트 차단, 중복 실
   });
 });
 
+// 컴퓨터에서 폰 비밀번호를 정하고, 폰(Tailscale 주소)에서 로그인해 받은 쿠키를 돌려준다.
+async function phoneLogin(name, at, password = 'phone-pass') {
+  const set = await request('/api/phone/password', { method: 'PUT', body: { password }, headers: { 'x-jiwon-ilji': '1' }, to: at });
+  assert.equal(set.status, 200);
+  const login = await request('/api/phone-login', { method: 'POST', body: { password }, host: name, headers: { 'x-jiwon-ilji': '1', origin: `https://${name}` }, to: at });
+  assert.equal(login.status, 200);
+  return login.headers['set-cookie'][0].split(';')[0];
+}
+
+test('폰 비밀번호: 폰에서는 비밀번호로 로그인해야 열리고, 이 컴퓨터에서는 묻지 않는다', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
+  const at = port + 104;
+  const name = 'my-mac.tail1234.ts.net';
+  const server = startServer(dataDir, { env: { JIWON_TAILNET_HOST: name }, at });
+  t.after(async () => { server.child.kill(); await server.exited; await rm(dataDir, { recursive: true, force: true }); });
+  await waitForServer(at);
+  const app = { 'x-jiwon-ilji': '1', origin: `https://${name}` };
+  const login = password => request('/api/phone-login', { method: 'POST', body: { password }, host: name, headers: app, to: at });
+
+  // 비밀번호를 정하기 전: 폰에서는 데이터도 화면 파일도 주지 않고, 컴퓨터에서 정하라고 안내한다.
+  assert.equal((await request('/api/data', { host: name, to: at })).status, 401);
+  const page = await request('/', { host: name, to: at });
+  assert.match(page.text, /폰 비밀번호를 먼저 정해|폰에서 열기/);
+  assert.doesNotMatch(page.text, /js\/main\.js/);
+  assert.equal((await login('anything')).status, 403);
+  // tailscale serve가 Host를 127.0.0.1로 바꿔 넘겨도 전달 헤더가 있으면 폰으로 본다.
+  assert.equal((await request('/api/data', { headers: { 'x-forwarded-for': '100.64.0.2' }, to: at })).status, 401);
+  // 이 컴퓨터는 그대로 열린다.
+  assert.equal((await request('/api/data', { to: at })).status, 200);
+
+  // 비밀번호는 컴퓨터의 앱 화면에서만 정한다.
+  assert.equal((await request('/api/phone/password', { method: 'PUT', body: { password: 'phone-pass' }, host: name, headers: app, to: at })).status, 401);
+  assert.equal((await request('/api/phone/password', { method: 'PUT', body: { password: '12345' }, headers: { 'x-jiwon-ilji': '1' }, to: at })).status, 422);
+  assert.equal((await request('/api/phone/password', { method: 'PUT', body: { password: 'phone-pass' }, to: at })).status, 403);
+  const cookie = await phoneLogin(name, at);
+  assert.match(String(await readFile(join(dataDir, 'settings.json'))), /"phonePassword": "scrypt:/);
+  assert.doesNotMatch(String(await readFile(join(dataDir, 'settings.json'))), /phone-pass/);
+  assert.equal((await request('/api/data', { host: name, headers: { cookie }, to: at })).status, 200);
+  assert.equal((await request('/api/data', { host: name, headers: { cookie: 'jiwon_phone=wrong' }, to: at })).status, 401);
+  assert.equal((await login('wrong-pass')).status, 401);
+
+  // 비밀번호를 바꾸면 로그인해 둔 폰도 다시 입력해야 한다.
+  assert.equal((await request('/api/phone/password', { method: 'PUT', body: { password: 'new-pass-1' }, headers: { 'x-jiwon-ilji': '1' }, to: at })).status, 200);
+  assert.equal((await request('/api/data', { host: name, headers: { cookie }, to: at })).status, 401);
+
+  // 계속 틀리면 잠깐 막는다(맞는 비밀번호도).
+  for (let index = 0; index < 4; index++) await login('wrong-pass');
+  const locked = await login('new-pass-1');
+  assert.equal(locked.status, 429);
+});
+
 test('폰에서 쓰기(Tailscale): 이 컴퓨터의 Tailscale 이름으로 온 요청만 받는다', async t => {
   const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
   const at = port + 103;
@@ -131,10 +182,11 @@ test('폰에서 쓰기(Tailscale): 이 컴퓨터의 Tailscale 이름으로 온 �
   const server = startServer(dataDir, { env: { JIWON_TAILNET_HOST: name }, at });
   t.after(async () => { server.child.kill(); await server.exited; await rm(dataDir, { recursive: true, force: true }); });
   await waitForServer(at);
-  const phone = { 'x-jiwon-ilji': '1', origin: `https://${name}` };
+  const cookie = await phoneLogin(name, at);
+  const phone = { 'x-jiwon-ilji': '1', origin: `https://${name}`, cookie };
 
-  assert.equal((await request('/api/data', { host: name, to: at })).status, 200);
-  assert.equal((await request('/', { host: name.toUpperCase(), to: at })).status, 200);
+  assert.equal((await request('/api/data', { host: name, headers: { cookie }, to: at })).status, 200);
+  assert.equal((await request('/', { host: name.toUpperCase(), headers: { cookie }, to: at })).status, 200);
   for (const host of ['other.tail1234.ts.net', `${name}.evil.example`, 'evil.example']) assert.equal((await request('/api/data', { host, to: at })).status, 403, host);
 
   const event = { title: '면접', startDate: '2026-07-10' };
@@ -163,7 +215,7 @@ test('폰에서 열기: Tailscale 상태를 알려 주고, 이 컴퓨터의 앱 
   t.after(async () => { server.child.kill(); await server.exited; await rm(dataDir, { recursive: true, force: true }); });
   await waitForServer(at);
   const app = { 'x-jiwon-ilji': '1' };
-  const status = async () => JSON.parse((await request('/api/phone', { headers: app, to: at })).text);
+  const status = async () => { const { passwordSet, ...rest } = JSON.parse((await request('/api/phone', { headers: app, to: at })).text); assert.equal(passwordSet, false); return rest; };
   const turnOn = async () => JSON.parse((await request('/api/phone/serve', { method: 'POST', headers: app, to: at })).text);
 
   assert.equal((await request('/api/phone', { to: at })).status, 403, '전용 헤더가 없으면 막는다');
