@@ -1,0 +1,82 @@
+# 설치 파일 만들기: v로 시작하는 태그를 올리면, Node.js를 함께 넣은 압축 파일을 운영체제별로 만들어 GitHub Releases에 올린다.
+# 받은 사람은 Node.js·Git을 따로 설치하지 않고 압축만 풀어 쓴다. Node는 nodejs.org의 22 LTS 최신판을 받아 SHASUMS256으로 확인한다.
+# 압축 안의 runtime/ 폴더가 Node다. 앱의 업데이트 버튼은 runtime/을 건드리지 않는다(lib/update.mjs).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '올릴 태그(예: v2026.12.19)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 테스트
+        run: npm test
+      - name: Node 받기
+        run: |
+          set -euo pipefail
+          base=https://nodejs.org/dist/latest-v22.x
+          curl -fsSL "$base/SHASUMS256.txt" -o SHASUMS256.txt
+          version=$(grep -oE 'node-v22\.[0-9]+\.[0-9]+-win-x64\.zip' SHASUMS256.txt | head -1 | sed -E 's/node-(v[0-9.]+)-.*/\1/')
+          echo "Node $version"
+          echo "NODE_VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p dl
+          for file in "node-$version-win-x64.zip" "node-$version-darwin-arm64.tar.gz" "node-$version-darwin-x64.tar.gz"; do
+            curl -fsSL "$base/$file" -o "dl/$file"
+            (cd dl && grep " $file\$" ../SHASUMS256.txt | sha256sum -c -)
+          done
+      - name: 압축 만들기
+        run: |
+          set -euo pipefail
+          make() { # make <이름> <node 파일 꺼내는 명령>
+            name=$1; dir="out/$name/jiwon-ilji"
+            mkdir -p "$dir/runtime"
+            git archive HEAD | tar -x -C "$dir"
+            eval "$2"
+            (cd "out/$name" && zip -qry "../../jiwon-ilji-$name.zip" jiwon-ilji)
+          }
+          make windows-x64 'unzip -qj "dl/node-$NODE_VERSION-win-x64.zip" "node-$NODE_VERSION-win-x64/node.exe" -d "$dir/runtime"'
+          make mac-apple-silicon 'tar -xzf "dl/node-$NODE_VERSION-darwin-arm64.tar.gz" -C "$dir/runtime" --strip-components=2 "node-$NODE_VERSION-darwin-arm64/bin/node"'
+          make mac-intel 'tar -xzf "dl/node-$NODE_VERSION-darwin-x64.tar.gz" -C "$dir/runtime" --strip-components=2 "node-$NODE_VERSION-darwin-x64/bin/node"'
+          # 압축 안의 Node와 맥 앱이 실행 권한을 갖고 있는지 확인한다.
+          for name in mac-apple-silicon mac-intel; do
+            test -x "out/$name/jiwon-ilji/runtime/node"
+            test -x "out/$name/jiwon-ilji/지원일지.app/Contents/MacOS/jiwon-ilji"
+          done
+          test -f out/windows-x64/jiwon-ilji/runtime/node.exe
+          ls -la jiwon-ilji-*.zip
+      - name: 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="Node.js $NODE_VERSION을 함께 넣은 설치 파일입니다. Node.js·Git을 따로 설치하지 않아도 됩니다.
+
+          - 윈도우: jiwon-ilji-windows-x64.zip
+          - 맥(M1·M2 등 애플 실리콘): jiwon-ilji-mac-apple-silicon.zip
+          - 맥(인텔): jiwon-ilji-mac-intel.zip
+
+          설치 방법은 README의 '설치하기'를 보세요."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" jiwon-ilji-*.zip --clobber
+          else
+            gh release create "$TAG" jiwon-ilji-*.zip --title "지원일지 $TAG" --notes "$notes"
+          fi
