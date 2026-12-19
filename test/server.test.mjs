@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +24,8 @@ function request(path, { method = 'GET', body = null, host = `127.0.0.1:${port}`
   });
 }
 
-function startServer(dataDir, { args = [], env = {}, at = port } = {}) {
-  const child = spawn(process.execPath, ['server.mjs', ...args], { cwd: root, env: { ...process.env, PORT: String(at), JOB_TRACKER_DATA_PATH: join(dataDir, 'job-search.json'), JIWON_TAILNET_HOST: '', ...env } });
+function startServer(dataDir, { args = [], env = {}, at = port, cwd = root } = {}) {
+  const child = spawn(process.execPath, ['server.mjs', ...args], { cwd, env: { ...process.env, PORT: String(at), JOB_TRACKER_DATA_PATH: join(dataDir, 'job-search.json'), JIWON_TAILNET_HOST: '', ...env } });
   let output = '';
   child.stdout.on('data', chunk => { output += chunk; });
   child.stderr.on('data', chunk => { output += chunk; });
@@ -331,4 +331,25 @@ test('스타일: index.html은 css/ 파일을 빠짐없이 이름 순서대로 �
   assert.equal(response.status, 200);
   assert.match(response.headers['content-type'], /text\/css/);
   assert.equal((await request('/css/../server.mjs', { to: at })).status, 404);
+});
+
+test('서버 정보: 앱이 예전 서버를 알아보도록 pid·폴더와, 켠 뒤 코드가 바뀌었는지 알려 준다', async t => {
+  // 앱 폴더를 따로 복사해 띄운 뒤, 그 폴더의 lib/ 코드를 고쳐 '예전 서버'가 되게 한다.
+  const appDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-app-'));
+  const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
+  await cp(join(root, 'server.mjs'), join(appDir, 'server.mjs'));
+  await cp(join(root, 'lib'), join(appDir, 'lib'), { recursive: true });
+  const at = port + 106;
+  const server = startServer(dataDir, { at, cwd: appDir });
+  t.after(async () => { server.child.kill(); await server.exited; await rm(appDir, { recursive: true, force: true }); await rm(dataDir, { recursive: true, force: true }); });
+  await waitForServer(at);
+  const info = async () => JSON.parse((await request('/api/server', { to: at })).text);
+  const first = await info();
+  assert.equal(first.pid, server.child.pid);
+  assert.equal(await realpath(first.root), await realpath(appDir));
+  assert.equal(first.stale, false);
+  await appendFile(join(appDir, 'lib', 'update.mjs'), '\n// 업데이트로 바뀐 코드\n');
+  assert.equal((await info()).stale, true, '켠 뒤 lib/ 코드가 바뀌면 예전 서버로 알린다');
+  const phone = await request('/api/server', { to: at, host: 'my-mac.tail1234.ts.net' });
+  assert.notEqual(phone.status, 200, '폰에서는 볼 수 없다');
 });

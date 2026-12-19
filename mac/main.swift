@@ -62,6 +62,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
   func runTest() async {
     guard let found = findAppDir() else { print("앱 폴더를 찾지 못했습니다"); exit(1) }
     appDir = found
+    if await isUp() {
+      guard await serverIsCurrent() == false else { print("이미 켜진 최신 서버를 그대로 씁니다"); exit(0) }
+      await stopOldServer()
+      print(await isUp() ? "예전 서버를 끄지 못했습니다" : "예전 서버를 껐습니다")
+    }
     guard let node = findNode() else { print("Node.js를 찾지 못했습니다"); exit(1) }
     launchServer(node: node)
     for _ in 0..<50 { try? await Task.sleep(nanoseconds: 200_000_000); if await isUp() { break } }
@@ -74,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
   func start() async {
     // 이미 켜져 있으면(다른 방법으로 켠 서버) 그대로 쓰고, 끌 때도 건드리지 않는다.
+    // 다만 그 서버가 예전 코드이거나 다른 폴더의 서버면 화면이 깨지므로, 끄고 이 폴더의 서버를 새로 켠다.
+    if await isUp(), await serverIsCurrent() == false { await stopOldServer() }
     if await isUp() == false {
       guard let node = findNode() else { fail("Node.js를 찾지 못했습니다. https://nodejs.org 에서 LTS 버전을 설치한 뒤 다시 열어 주세요."); return }
       nodePath = node
@@ -124,6 +131,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     request.timeoutInterval = 1
     guard let (_, response) = try? await URLSession.shared.data(for: request) else { return false }
     return (response as? HTTPURLResponse)?.statusCode == 200
+  }
+
+  // 떠 있는 서버가 이 폴더의 지금 코드로 돌고 있는지. 이 확인 창구가 없는 서버는 예전 버전이다.
+  var oldServerPid: Int32?
+  func serverIsCurrent() async -> Bool {
+    oldServerPid = nil
+    var request = URLRequest(url: appURL.appendingPathComponent("api/server"))
+    request.timeoutInterval = 2
+    guard let (data, response) = try? await URLSession.shared.data(for: request),
+          (response as? HTTPURLResponse)?.statusCode == 200,
+          let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+    oldServerPid = (info["pid"] as? NSNumber)?.int32Value
+    let samePlace = { (a: String) in URL(fileURLWithPath: a).resolvingSymlinksInPath().path == URL(fileURLWithPath: appDir).resolvingSymlinksInPath().path }
+    return info["stale"] as? Bool == false && samePlace(info["root"] as? String ?? "")
+  }
+
+  // 예전 서버를 끈다(저장은 파일을 통째로 바꿔 끼우는 방식이라 도중에 꺼도 기록이 깨지지 않는다).
+  func stopOldServer() async {
+    var pid = oldServerPid
+    if pid == nil {
+      let lsof = Process()
+      lsof.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+      lsof.arguments = ["-ti", "tcp:\(port)", "-sTCP:LISTEN"]
+      let pipe = Pipe(); lsof.standardOutput = pipe
+      try? lsof.run(); lsof.waitUntilExit()
+      let text = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+      pid = text.split(separator: "\n").first.flatMap { Int32($0.trimmingCharacters(in: .whitespaces)) }
+    }
+    guard let pid, pid > 0, pid != getpid() else { return }
+    kill(pid, SIGTERM)
+    for attempt in 0..<25 {
+      try? await Task.sleep(nanoseconds: 200_000_000)
+      if await isUp() == false { return }
+      if attempt == 15 { kill(pid, SIGKILL) }
+    }
   }
 
   func findNode() -> String? {
