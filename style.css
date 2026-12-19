@@ -6139,3 +6139,10 @@ button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allo
 .insight-asked li > .faint { margin-left: auto; font-size: 12.5px; }
 .asked-count { color: var(--accent-text); font-size: 12.5px; font-weight: 600; }
 @media (max-width: 760px) { .insight-grid { grid-template-columns: minmax(0, 1fr); } }
+/* 폰에서 열기: 폰 비밀번호 정하기·바꾸기 */
+.phone-password { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 10px; margin: 14px 0 10px; }
+.phone-password label { display: grid; gap: 6px; color: var(--text-2); font-size: 13px; }
+.phone-password input { height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; }
+.phone-password .field-help { grid-column: 1 / -1; margin: 0; }
+.phone-password-change { margin-top: 6px; }
+.phone-password-change summary { color: var(--text-2); font-size: 13px; cursor: pointer; }

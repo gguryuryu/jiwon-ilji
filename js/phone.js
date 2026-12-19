@@ -16,9 +16,16 @@ if (!/^(?:127\.0\.0\.1|localhost)$/.test(location.hostname)) button.hidden = tru
 const retry = (label = '다시 확인') => `<div class="dialog-actions"><span class="dialog-spacer"></span><button type="button" class="secondary-button" data-phone="check">${label}</button></div>`;
 const phoneSteps = `<ol class="steps">
   <li>폰에 <strong>Tailscale</strong> 앱을 설치하고, 이 컴퓨터와 <strong>같은 계정</strong>으로 로그인해 연결을 켜요.</li>
-  <li>폰 카메라로 아래 QR 코드를 찍어 열어요.</li>
+  <li>폰 카메라로 아래 QR 코드를 찍어 열고, 처음 한 번 <strong>폰 비밀번호</strong>를 입력해요.</li>
   <li>열린 화면에서 <strong>공유 → 홈 화면에 추가</strong>를 누르면 앱처럼 쓸 수 있어요.</li>
 </ol>`;
+
+// 폰에서 열 때만 묻는 비밀번호. 이 컴퓨터에서 여는 앱은 묻지 않는다.
+const passwordForm = set => `<form class="phone-password" data-phone-form>
+    <label>${set ? '새 폰 비밀번호' : '폰 비밀번호'} <input type="password" name="password" minlength="6" maxlength="200" autocomplete="new-password" required placeholder="6자 이상"></label>
+    <button type="submit" class="primary-button">${set ? '바꾸기' : '정하기'}</button>
+    <p class="field-help error" data-phone-error hidden></p>
+  </form>`;
 
 function view(status) {
   if (status.state === 'loading') return '<p class="dialog-description">Tailscale 상태를 확인하는 중…</p>';
@@ -34,10 +41,14 @@ function view(status) {
   if (status.state === 'off') return `<p class="dialog-description">Tailscale은 준비됐어요. <strong>폰 연결 켜기</strong>를 누르면 내 Tailscale 기기에서만 열리는 주소가 생겨요. 인터넷 전체에 공개되지는 않아요.</p>
     ${status.error ? `<p class="field-help error">${escapeHtml(status.error)}</p>` : ''}
     <div class="dialog-actions"><span class="dialog-spacer"></span><button type="button" class="primary-button" data-phone="serve">폰 연결 켜기</button></div>`;
+  if (status.state === 'ready' && !status.passwordSet) return `<p class="dialog-description">폰 연결은 켜졌어요. 폰에서 열 때 물어볼 <strong>폰 비밀번호</strong>를 먼저 정해 주세요. 이 컴퓨터에서 열 때는 묻지 않아요.</p>
+    ${passwordForm(false)}
+    <p class="field-help">비밀번호를 정하기 전에는 폰에서 열리지 않아요. 같은 Tailscale 계정에 묶인 다른 기기가 인적사항을 그냥 열어 보지 못하게 하려는 거예요.</p>`;
   if (status.state === 'ready') return `${phoneSteps}
     <div class="phone-qr">${qrSvg(status.url, { label: `${status.url} 주소 QR 코드` })}</div>
     <div class="phone-url"><code>${escapeHtml(status.url)}</code><button type="button" class="secondary-button" data-phone="copy" data-url="${escapeHtml(status.url)}">${icon('copy')}주소 복사</button></div>
-    <p class="field-help">이 컴퓨터가 켜져 있고 지원일지가 열려 있을 때만 폰에서 열려요. 폰과 컴퓨터는 같은 기록을 함께 써요.</p>`;
+    <p class="field-help">이 컴퓨터가 켜져 있고 지원일지가 열려 있을 때만 폰에서 열려요. 폰과 컴퓨터는 같은 기록을 함께 써요.</p>
+    <details class="phone-password-change"><summary>폰 비밀번호 바꾸기</summary><p class="field-help">바꾸면 이미 열어 둔 폰에서도 새 비밀번호를 다시 입력해야 해요.</p>${passwordForm(true)}</details>`;
   return `<p class="dialog-description">${escapeHtml(status.error || '상태를 확인하지 못했어요.')}</p>${retry()}`;
 }
 
@@ -56,6 +67,16 @@ async function load(path, options) {
 }
 
 button.addEventListener('click', () => { dialog.showModal(); load('/api/phone'); });
+
+body.addEventListener('submit', async event => {
+  const form = event.target.closest('[data-phone-form]'); if (!form) return;
+  event.preventDefault();
+  const error = form.querySelector('[data-phone-error]'); error.hidden = true;
+  const response = await fetch('/api/phone/password', { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: form.elements.password.value }) }).catch(() => null);
+  if (!response?.ok) { error.textContent = (await response?.json().catch(() => ({})))?.error || '저장하지 못했어요. 다시 눌러 주세요.'; error.hidden = false; return; }
+  showToast('폰 비밀번호를 정했어요. 폰에서 처음 열 때 입력해 주세요.');
+  load('/api/phone');
+});
 
 body.addEventListener('click', async event => {
   const control = event.target.closest('[data-phone]'); if (!control) return;

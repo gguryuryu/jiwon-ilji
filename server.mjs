@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { privateAddress, decode, meta, jobPosting, decodedHtml, normalizedDate, normalizedTime, normalizedEmployment, cleanOrganization, pageTitleParts, roleFromTitle, jobAlioFields, textDeadline, pageText, parseEventFields } from './lib/parse.mjs';
 import { createUpdater } from './lib/update.mjs';
 import { AlioError, fetchAlioPostings } from './lib/alio.mjs';
+import { createLimiter, hashPassword, loginPage, minPasswordLength, newSession, readCookie, sessionCookie, validSession, verifyPassword } from './lib/phone-auth.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const dataPath = process.env.JOB_TRACKER_DATA_PATH ? resolve(process.env.JOB_TRACKER_DATA_PATH) : join(root, 'data', 'job-search.json');
@@ -382,8 +383,55 @@ async function enablePhone() {
   return after;
 }
 
-// 이 컴퓨터가 아니라 폰(Tailscale)에서 온 요청인지.
-const fromPhone = request => !loopbackHost.test(request.headers.host || '') || Boolean(request.headers.origin && request.headers.origin !== `http://${request.headers.host}`);
+// 이 컴퓨터(127.0.0.1)가 아니라 폰(Tailscale)에서 온 요청인지.
+// tailscale serve가 Host를 127.0.0.1로 바꿔 넘기고 Origin도 없는 요청(화면 파일·데이터 읽기)도 있으므로,
+// 이 컴퓨터의 브라우저는 붙이지 않는 전달 헤더(X-Forwarded-*, Tailscale-User-*)가 있으면 폰으로 본다.
+const forwardedHeaders = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'tailscale-user-login'];
+const fromPhone = request => !loopbackHost.test(request.headers.host || '') || Boolean(request.headers.origin && request.headers.origin !== `http://${request.headers.host}`) || forwardedHeaders.some(name => name in request.headers);
+
+// ---------- 폰 비밀번호 ----------
+// 폰에서 온 요청은 비밀번호로 받은 로그인 쿠키가 있어야 통과한다. 비밀번호를 아직 정하지 않았으면 폰에서는 열리지 않는다.
+const loginLimiter = createLimiter();
+
+async function phoneSignedIn(request) {
+  const settings = await loadSettings();
+  return Boolean(settings.phonePassword) && validSession(readCookie(request.headers.cookie), settings.phoneSessions);
+}
+
+async function phoneGate(request, response, url) {
+  const settings = await loadSettings();
+  // 다른 웹사이트에서 보낸 요청은 로그인 안내 없이 바로 거절한다.
+  if (request.headers.origin && !await sameOrigin(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
+  if (url.pathname === '/api/phone-login' && request.method === 'POST') {
+    if (!await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
+    if (!settings.phonePassword) return sendJson(response, 403, { error: '컴퓨터의 지원일지에서 폰 비밀번호를 먼저 정해 주세요.' });
+    const wait = loginLimiter.waitMs();
+    if (wait) return sendJson(response, 429, { error: `비밀번호를 여러 번 틀렸어요. ${Math.ceil(wait / 1000)}초 뒤에 다시 해 주세요.` });
+    const { password } = await readBody(request).catch(() => ({}));
+    if (typeof password !== 'string' || !await verifyPassword(password, settings.phonePassword)) {
+      loginLimiter.fail();
+      return sendJson(response, 401, { error: '비밀번호가 맞지 않아요.' });
+    }
+    loginLimiter.succeed();
+    const { token, sessions } = newSession(settings.phoneSessions);
+    await saveSettings({ ...(await loadSettings()), phoneSessions: sessions });
+    response.setHeader('Set-Cookie', sessionCookie(token));
+    return sendJson(response, 200, { ok: true });
+  }
+  if (request.method === 'GET' && !url.pathname.startsWith('/api/')) {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return response.end(loginPage({ passwordSet: Boolean(settings.phonePassword) }));
+  }
+  return sendJson(response, 401, { error: '폰 비밀번호로 다시 열어 주세요.', login: true });
+}
+
+// 컴퓨터에서 폰 비밀번호를 정하거나 바꾼다. 바꾸면 이미 로그인한 폰도 모두 다시 입력해야 한다.
+async function setPhonePassword(request, response) {
+  const { password } = await readBody(request).catch(() => ({}));
+  if (typeof password !== 'string' || [...password].length < minPasswordLength || password.length > 200) return sendJson(response, 422, { error: `비밀번호는 ${minPasswordLength}자 이상으로 정해 주세요.` });
+  await saveSettings({ ...(await loadSettings()), phonePassword: await hashPassword(password), phoneSessions: [] });
+  return sendJson(response, 200, { passwordSet: true });
+}
 
 // 파일을 바꾸는 요청은 앱 화면만 보낼 수 있다(전용 헤더 + 다른 사이트에서 온 요청 거절).
 const fromApp = async request => request.headers['x-jiwon-ilji'] === '1' && await sameOrigin(request);
@@ -486,6 +534,7 @@ const server = http.createServer(async (request, response) => {
   try {
     if (!await allowedHost(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
     const url = new URL(request.url, 'http://127.0.0.1');
+    if (fromPhone(request) && !await phoneSignedIn(request)) return phoneGate(request, response, url);
     if (url.pathname === '/api/update' && request.method === 'POST') {
       if (!await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
       if (updateTask) return sendJson(response, 409, { error: '이미 업데이트 중이에요. 잠시 기다려 주세요.' });
@@ -497,9 +546,10 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === '/api/files' || url.pathname.startsWith('/api/files/')) return handleFiles(request, response, url);
     if (url.pathname === '/api/data' && request.method === 'GET') return sendJson(response, 200, await loadData());
     // 폰에서 열기 설정은 이 컴퓨터의 앱 화면에서만 바꾼다.
-    if (url.pathname === '/api/phone' || url.pathname === '/api/phone/serve') {
+    if (url.pathname === '/api/phone' || url.pathname === '/api/phone/serve' || url.pathname === '/api/phone/password') {
       if (fromPhone(request) || !await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
-      if (url.pathname === '/api/phone' && request.method === 'GET') return sendJson(response, 200, await phoneStatus());
+      if (url.pathname === '/api/phone' && request.method === 'GET') return sendJson(response, 200, { ...await phoneStatus(), passwordSet: Boolean((await loadSettings()).phonePassword) });
+      if (url.pathname === '/api/phone/password' && request.method === 'PUT') return setPhonePassword(request, response);
       if (url.pathname === '/api/phone/serve' && request.method === 'POST') return sendJson(response, 200, await enablePhone());
       return sendJson(response, 404, { error: '찾을 수 없습니다.' });
     }

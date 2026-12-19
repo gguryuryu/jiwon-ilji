@@ -49,6 +49,8 @@ async function sendSave() {
   let result = {};
   try { result = await response.json(); } catch { /* 본문이 없어도 상태 코드로 판단한다. */ }
   if (response.status === 409 && result.data) { mergeConflict(result.data); return; }
+  // 폰에서 쓰다가 로그인이 끊겼으면(비밀번호를 바꿈 등) 다시 열어 비밀번호를 묻는다. 고친 내용은 다시 저장할 수 있게 남겨 둔다.
+  if (response.status === 401 && result.login) { setSaveState('폰 비밀번호 필요'); showToast('폰 비밀번호를 다시 입력해 주세요.', { label: '다시 열기', run: () => location.reload() }); return; }
   if (!response.ok) return retrySave(result.error || `서버 오류 (${response.status})`);
   revision = result.revision; baseSnapshot = sent; saveRetries = 0;
   setSaveState('저장됨');
