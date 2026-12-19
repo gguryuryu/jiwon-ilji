@@ -261,6 +261,9 @@ namespace JiwonIlji
 
         static string FindNode()
         {
+            // 설치 파일(릴리스 압축)에 함께 넣은 Node가 있으면 그것부터 쓴다. 따로 Node.js를 설치하지 않아도 된다.
+            var bundled = Path.Combine(Root, "runtime", "node.exe");
+            if (File.Exists(bundled)) return bundled;
             var folders = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Select(folder => folder.Trim().Trim('"'))
                 .Concat(new[] {
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs"),

@@ -1,6 +1,7 @@
 data/
 .DS_Store
 node_modules/
+runtime/
 .app-version.json
 windows/src/bin/
 windows/src/obj/

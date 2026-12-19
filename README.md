@@ -16,9 +16,25 @@
 
 ## 설치하기 (처음 한 번)
 
-10분 정도 걸립니다. 설치 화면은 모두 **기본값 그대로 다음**을 누르면 됩니다.
+5분 정도 걸립니다. Node.js나 Git을 따로 설치할 필요가 없습니다.
 
-### 윈도우
+1. [최신 릴리스](https://github.com/gguryuryu/jiwon-ilji/releases/latest)에서 내 컴퓨터에 맞는 압축 파일을 받습니다.
+   - 윈도우: `jiwon-ilji-windows-x64.zip`
+   - 맥(M1·M2·M3 등 애플 실리콘): `jiwon-ilji-mac-apple-silicon.zip`
+   - 맥(인텔): `jiwon-ilji-mac-intel.zip` (모르겠으면 화면 왼쪽 위 애플 메뉴 → **이 Mac에 관하여**의 '칩'을 보세요)
+2. 압축을 풀고, 나온 `jiwon-ilji` 폴더를 둘 곳(예: `문서`)으로 옮깁니다.
+3. 실행
+   - **윈도우**: 폴더 안의 **`windows-app.bat`** 을 더블클릭하면 바탕화면과 시작 메뉴에 지원일지 아이콘이 생깁니다. 아이콘을 누르면 열립니다.
+     "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요. 서명하지 않은 개인 프로그램이라 한 번 뜹니다.
+   - **맥**: 폴더 안의 **`지원일지.app`** 을 Dock으로 끌어다 놓고 누릅니다. 앱은 폴더 안에 그대로 두세요.
+     "열 수 없다"는 창이 뜨면 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 한 번 누르세요.
+
+압축 안의 `runtime` 폴더에 Node.js가 들어 있습니다. 지우지 마세요.
+
+<details>
+<summary>개발자용: Git으로 받기 (Node.js를 직접 설치)</summary>
+
+#### 윈도우
 
 1. **Node.js 설치**: [nodejs.org](https://nodejs.org)에서 **LTS** 버전을 받아 설치합니다.
 2. **Git 설치**: [git-scm.com/download/win](https://git-scm.com/download/win)에서 받아 설치합니다.
@@ -36,7 +52,7 @@
 
 > 처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요. 서명하지 않은 개인 프로그램이라 한 번 뜹니다.
 
-### 맥
+#### 맥
 
 1. **Node.js 설치**: [nodejs.org](https://nodejs.org)에서 **LTS** 버전을 받아 설치합니다.
 2. **터미널 열기**: ⌘ Space를 눌러 `터미널`을 검색해 엽니다.
@@ -52,11 +68,13 @@
 
 > "열 수 없다"는 창이 뜨면 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 한 번 누르세요.
 
-<details>
-<summary>Git 없이 ZIP으로 받아도 되나요?</summary>
+</details>
 
-됩니다. 저장소 페이지의 **Code → Download ZIP**으로 받아 압축을 풀어도 앱과 업데이트 버튼이 동작합니다.
-다만 git clone으로 받는 쪽이 업데이트가 더 빠르고, 앱 파일을 실수로 고쳤을 때도 덮어쓰기 전에 알려 줘서 안전합니다.
+<details>
+<summary>저장소 페이지의 ZIP으로 받아도 되나요?</summary>
+
+됩니다. 다만 그 압축에는 Node.js가 들어 있지 않아 [nodejs.org](https://nodejs.org)에서 LTS 버전을 따로 설치해야 합니다. 위의 릴리스 압축을 권합니다.
+릴리스·ZIP·git clone 어느 쪽으로 받아도 앱 안의 업데이트 버튼이 동작합니다.
 </details>
 
 ---
@@ -290,6 +308,8 @@ js/phone.js         폰에서 열기 창(Tailscale 상태 확인 · 연결 켜�
 js/util.js, model.js, ui.js, dom.js   공통 도구, 상태 규칙, 알림·움직임, 자주 쓰는 화면 요소
 지원일지.app        맥 앱(WKWebView 창). 소스는 mac/main.swift, 다시 만들 때는 mac/build.command(아이콘도 함께)
 windows/            윈도우 전용 창(src: WebView2 프로그램 소스, app: 빌드된 jiwon-ilji.exe). 빌드는 .github/workflows/windows-app.yml
+runtime/            설치 파일에 함께 넣은 Node(git에는 없음). 맥·윈도우 앱과 start 스크립트가 먼저 찾고, 업데이트는 건드리지 않는다
+.github/workflows/release.yml  v로 시작하는 태그를 올리면 Node를 넣은 운영체제별 압축을 만들어 Releases에 올린다
 windows-app.bat     윈도우 바로가기 만들기. start.bat · start.command는 아이콘 없이 실행
 assets/             아이콘(icon.svg 원본, icon-transparent.ico), 예전 윈도우 실행기(launch-windows.vbs), 바로가기 만들기(make-shortcut.ps1)
 docs/images/        README 화면(예시 데이터로 찍음)

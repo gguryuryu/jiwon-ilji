@@ -127,6 +127,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
   }
 
   func findNode() -> String? {
+    // 설치 파일(릴리스 압축)에 함께 넣은 Node가 있으면 그것부터 쓴다. 따로 Node.js를 설치하지 않아도 된다.
+    let bundled = "\(appDir)/runtime/node"
+    if !appDir.isEmpty && FileManager.default.isExecutableFile(atPath: bundled) { return bundled }
     for path in ["/opt/homebrew/bin/node", "/usr/local/bin/node"] where FileManager.default.isExecutableFile(atPath: path) { return path }
     let shell = Process()
     shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
