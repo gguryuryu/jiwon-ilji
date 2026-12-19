@@ -46,3 +46,24 @@ test('지원 현황: 마감 지난 관심 공고만 별도 그룹으로 보여 �
   assert.deepEqual(items.map(item => postingGroup(item, '2026-10-28')), ['closed-interest', 'closed-interest', 'interest', 'interest', 'active', 'done']);
   assert.deepEqual(items, before);
 });
+
+test('자소서 다시 쓰기: 문항 종류를 띄어쓰기와 상관없이 묶고, 다른 기업의 같은 종류 답변을 겹치는 종류가 많은 순으로 찾는다', async () => {
+  const { questionTopics, similarAnswers } = await import('../js/model.js');
+  assert.deepEqual(questionTopics('우리 공사에 지원한 이유와 입사 후 포부를 기술해 주십시오'), ['지원 동기', '입사 후 포부']);
+  assert.deepEqual(questionTopics('팀원과의 의견 차이를 해결한 경험'), ['협업', '갈등 해결']);
+  assert.deepEqual(questionTopics(''), []);
+  assert.deepEqual(questionTopics('한국남부발전에 지원한 동기를 작성해 주십시오.'), ['지원 동기']);
+  const q = (title, answer) => ({ id: title, title, answer, limit: null, experienceIds: [] });
+  const current = { id: 'now', questions: [q('지원동기 및 입사 후 포부', '')] };
+  const postings = [
+    current,
+    { id: 'a', updatedAt: '2026-10-01', questions: [q('지원 동기', '가 답변'), q('성장 과정', '나 답변')] },
+    { id: 'b', updatedAt: '2026-11-01', questions: [q('지원한 이유와 포부', 'B 답변'), q('지원 동기', '   ')] },
+  ];
+  const found = similarAnswers(postings, current, current.questions[0]);
+  assert.equal(found.matched, true);
+  assert.deepEqual(found.items.map(entry => entry.question.answer), ['B 답변', '가 답변']);
+  const unknown = similarAnswers(postings, current, q('자유 주제', ''));
+  assert.equal(unknown.matched, false);
+  assert.deepEqual(unknown.items.map(entry => entry.question.answer), ['B 답변', '가 답변', '나 답변']);
+});

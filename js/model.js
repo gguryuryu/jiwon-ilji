@@ -116,6 +116,48 @@ export const shownTime = event => event.time && !(event.time === '00:00' && even
 
 export const newQuestion = (title = '', answer = '') => ({ id: uid(), title, limit: null, answer, experienceIds: [] });
 
+// ---------- 다른 곳에 쓴 답변 다시 쓰기 ----------
+// 문항 제목을 자주 나오는 종류로 묶는다. 띄어쓰기는 무시하고, 한 문항이 여러 종류에 들 수 있다.
+export const essayTopics = [
+  ['지원 동기', ['동기', '지원한이유', '지원이유', '지원하게된', '선택한이유', '관심을갖게']],
+  ['입사 후 포부', ['포부', '입사후', '입사하면', '비전']],
+  ['성장 과정', ['성장과정', '가치관', '신념', '좌우명', '영향을받은']],
+  ['성격 장단점', ['장단점', '장점', '단점', '성격']],
+  ['직무 역량', ['직무', '역량', '전문성', '강점', '지식']],
+  ['협업', ['협업', '협력', '팀워크', '팀으로', '팀원', '공동']],
+  ['갈등 해결', ['갈등', '의견차이', '의견이다른', '설득']],
+  ['문제 해결', ['문제해결', '문제를해결', '개선', '창의', '혁신']],
+  ['실패·극복', ['실패', '극복', '어려움', '좌절', '위기', '한계']],
+  ['고객 응대', ['고객', '민원', '서비스']],
+  ['리더십', ['리더', '주도']],
+  ['성실·책임감', ['성실', '책임', '끈기', '원칙']],
+  ['윤리·청렴', ['윤리', '청렴', '정직', '공정']],
+];
+
+export function questionTopics(title) {
+  const text = String(title || '').replace(/\s+/g, '');
+  return essayTopics.filter(([, words]) => words.some(word => text.includes(word))).map(([topic]) => topic);
+}
+
+// 다른 공고의 답변 중 이 문항과 같은 종류인 것. 겹치는 종류가 많은 것, 그다음 최근에 고친 공고부터.
+// 같은 종류가 하나도 없으면(문항 제목이 비었거나 낯선 문항) 다른 답변을 모두 보여 주고 matched: false로 알린다.
+export function similarAnswers(postings, current, question) {
+  const topics = questionTopics(question.title);
+  const all = [];
+  for (const posting of postings) {
+    if (posting === current || posting.id === current?.id) continue;
+    for (const other of posting.questions || []) {
+      if (!other.answer?.trim()) continue;
+      const shared = questionTopics(other.title).filter(topic => topics.includes(topic));
+      all.push({ posting, question: other, shared });
+    }
+  }
+  const recent = entry => entry.posting.updatedAt || entry.posting.deadline || '';
+  const byRecent = (a, b) => recent(b).localeCompare(recent(a));
+  const matched = all.filter(entry => entry.shared.length).sort((a, b) => b.shared.length - a.shared.length || byRecent(a, b));
+  return matched.length ? { matched: true, topics, items: matched } : { matched: false, topics, items: all.sort(byRecent) };
+}
+
 // ---------- 면접 준비·후기 ----------
 // 자주 나오는 면접 질문: 면접 준비 탭에서 눌러 바로 추가한다.
 export const commonInterviewQuestions = ['1분 자기소개', '지원 동기', '입사 후 포부', '직무 관련 경험', '갈등을 해결한 경험', '마지막으로 하고 싶은 말'];
