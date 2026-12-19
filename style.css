@@ -21,7 +21,8 @@
   --border-strong: rgb(var(--fg) / .13);
   --text: rgb(var(--fg) / .93);
   --text-2: rgb(var(--fg) / .66);
-  --text-3: rgb(var(--fg) / .44);
+  /* 흐린 글자도 어느 바탕(가장 밝은 --elevated 포함)에서나 명도 대비 4.5:1 이상 */
+  --text-3: rgb(var(--fg) / .52);
   --accent: #3b82f6;
   --accent-hover: #5591f7;
   --accent-soft: rgba(59, 130, 246, .26);
@@ -84,8 +85,9 @@
   --border: rgb(var(--fg) / .09);
   --border-strong: rgb(var(--fg) / .16);
   --text: rgb(var(--fg) / .92);
-  --text-2: rgb(var(--fg) / .66);
-  --text-3: rgb(var(--fg) / .46);
+  /* 흰 바탕은 같은 투명도라도 대비가 낮다. --text-3이 4.5:1을 넘도록 올리고, --text-2도 함께 올려 둘의 차이를 남긴다. */
+  --text-2: rgb(var(--fg) / .74);
+  --text-3: rgb(var(--fg) / .62);
   --accent: #2f74e8;
   --accent-hover: #2563d6;
   --accent-soft: rgba(47, 116, 232, .18);
@@ -1809,7 +1811,9 @@ select option {
 }
 
 .calendar-grid {
+  /* 칩 한 줄 높이. 긴 기관 이름은 두 줄까지 늘어나므로, 줄 높이 계산(calendar.js)은 두 줄 자리(--calendar-event-room)로 잡는다. */
   --calendar-event-height: 24px;
+  --calendar-event-room: 40px;
   height: calc(100dvh - 230px);
   min-height: var(--calendar-min-height);
   display: grid;
@@ -1883,8 +1887,8 @@ select option {
   align-items: center;
   width: 100%;
   min-width: 0;
-  height: var(--calendar-event-height);
-  padding: 0 4px;
+  min-height: var(--calendar-event-height);
+  padding: 3px 4px;
   border: 0;
   border-radius: 6px;
   background: var(--surface-2);
@@ -1923,11 +1927,16 @@ select option {
   background: #d9a54a;
 }
 
+/* 공공기관 이름은 길어서 한 줄이면 '한국해양교통…'처럼 잘린다. 두 줄까지 보여 주고, 그래도 넘치면 '…'. */
 .calendar-event .label {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  word-break: normal; /* 앱 전체의 keep-all을 풀어, 띄어쓰기 없는 기관 이름도 글자 사이에서 줄을 바꾼다 */
+  text-wrap: balance; /* '한국토지주택공 / 사' 대신 '한국토지 / 주택공사'처럼 고르게 */
   flex: 1;
   font-weight: 500;
 }
@@ -3449,7 +3458,7 @@ button.brand:hover {
 .calendar-event:is(.google, .alio, .external) {
   background: transparent;
   box-shadow: none;
-  color: rgb(var(--fg) / .55);
+  color: var(--text-3);
 }
 
 .calendar-event:is(.google, .alio, .external):hover {
@@ -4472,18 +4481,18 @@ ul.goal-group,
 /* 날짜 칸이 좁을 때(칸 하나 약 125px 미만)만 일정 칩을 두 줄(이름 / 시각)로. 창 폭이 아니라 달력 영역의 실제 폭을 본다. */
 
 @container calendar (max-width: 880px) {
-  .calendar-grid { --calendar-event-height: 34px; }
+  .calendar-grid { --calendar-event-height: 34px; --calendar-event-room: 48px; }
   .calendar-event {
     display: grid;
     grid-template-columns: 5px minmax(0, 1fr);
-    grid-template-rows: 17px 13px;
+    grid-template-rows: minmax(17px, auto) 13px;
     column-gap: 4px;
     row-gap: 0;
     padding: 2px 4px;
     line-height: 1;
   }
   .calendar-event .dot { width: 5px; height: 5px; grid-row: 1; }
-  .calendar-event .label { grid-column: 2; grid-row: 1; }
+  .calendar-event .label { grid-column: 2; grid-row: 1; line-height: 1.2; }
   .calendar-event .event-time { grid-column: 2; grid-row: 2; font-size: 11px; color: var(--text-2); }
   .calendar-event:not(:has(.event-time)) .label { grid-row: 1 / 3; }
   .calendar-event:not(:has(.event-time)) .dot { grid-row: 1 / 3; }

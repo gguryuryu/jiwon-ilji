@@ -119,8 +119,8 @@ function monthHtml(key, map) {
   }
   // 일정이 많은 주는 넉넉하게, 조용한 주는 좁게.
   const rowSizes = weeks.map(({ visible, more }) => ({ base: visible ? 36 + Math.max(visible - 1, 0) * 3 + (more ? 25 : 0) : 56, visible }));
-  const gridRows = rowSizes.map(({ base, visible }) => `minmax(calc(${base}px + ${visible} * var(--calendar-event-height)), 1fr)`).join(' ');
-  const minHeight = `calc(${rowSizes.reduce((sum, row) => sum + row.base, 0)}px + ${rowSizes.reduce((sum, row) => sum + row.visible, 0)} * var(--calendar-event-height))`;
+  const gridRows = rowSizes.map(({ base, visible }) => `minmax(calc(${base}px + ${visible} * var(--calendar-event-room)), 1fr)`).join(' ');
+  const minHeight = `calc(${rowSizes.reduce((sum, row) => sum + row.base, 0)}px + ${rowSizes.reduce((sum, row) => sum + row.visible, 0)} * var(--calendar-event-room))`;
   return `<section class="calendar-month" data-month="${key}" aria-label="${year}년 ${month + 1}월"><h2 class="month-heading">${year === new Date().getFullYear() ? '' : `${year}년 `}${month + 1}월</h2><div class="calendar-grid" style="grid-template-rows:${gridRows};--calendar-min-height:${minHeight}">${cells}</div></section>`;
 }
 
