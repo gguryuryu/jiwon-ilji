@@ -1,0 +1,678 @@
+/* 12-essays.css — 자소서 탭, 자소서 PDF 인쇄, 경험 정리, 이번 주 할 일
+   css/ 파일은 index.html에 적힌 순서(이름 순)대로 읽는다. 뒤 파일이 앞 파일을 덮어쓸 수 있으니 순서를 바꾸지 말 것. */
+
+/* ---------- 자소서 ----------
+   왼쪽: 좁은 기업 목록(상태 색 점 · 기업명 · 마감, 창 높이에 맞춰 따로 스크롤), 오른쪽: 고른 기업의 자소서 */
+/* 월간 달력처럼 양옆으로 넓게 쓴다 */
+main.essays-page {
+  max-width: 1440px;
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+.essay-layout {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  align-items: start;
+  gap: 40px;
+}
+
+.essay-side {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  margin: 0 -8px;
+  padding: 0 8px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.essay-group + .essay-group {
+  margin-top: 16px;
+}
+
+.essay-group-title {
+  display: flex;
+  gap: 6px;
+  padding: 2px 8px 6px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.essay-group-title span {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.essay-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .12s;
+}
+
+.essay-item:hover {
+  background: var(--hover);
+}
+
+/* 고른 기업: 지원 현황에서 피크로 연 줄과 같은 파란 표시 */
+.essay-item.active {
+  background: rgba(79, 147, 236, .12);
+}
+
+.essay-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.essay-org {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.essay-deadline {
+  flex: none;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.essay-dday.soon {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.essay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.essay-title {
+  min-width: 0;
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.03em;
+}
+
+.essay-head .text-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.essay-head .text-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.essay-head-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.essay-share .menu-panel {
+  min-width: 170px;
+}
+
+/* ---------- 자소서 PDF: 인쇄할 때만 문항·답변 시트를 보인다 ---------- */
+
+#print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    /* 맥 앱(WebKit)은 위 여백을 무시하고 아래 여백으로 본문 자리를 정한다. 24mm면 맥에서도 위아래가 비슷해진다. */
+    margin: 20mm 20mm 24mm;
+    @bottom-center {
+      content: "— " counter(page) " —";
+      color: #9a9a9a;
+      font-size: 8.5pt;
+    }
+  }
+
+  /* 어두운 화면이면 크롬(윈도우 앱)이 종이 여백까지 어둡게 칠하므로 밝게 되돌린다. */
+  html.printing {
+    color-scheme: light !important;
+  }
+
+  html.printing,
+  html.printing body {
+    height: auto;
+    overflow: visible;
+    background: #fff !important;
+  }
+
+  html.printing body > :not(#print-sheet) {
+    display: none !important;
+  }
+
+  html.printing #print-sheet {
+    display: block;
+    color: #1a1a1a;
+    font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.75;
+    letter-spacing: -.01em;
+  }
+
+  .print-q + .print-q {
+    margin-top: 22pt;
+  }
+
+  .print-q h2 {
+    margin: 0 0 6pt;
+    color: #111;
+    font-size: 11.5pt;
+    font-weight: 700;
+    line-height: 1.45;
+    break-after: avoid;
+    break-inside: avoid;
+  }
+
+  /* 쪽 끝에 제목만 홀로 남지 않게: 제목 아래 세 줄만큼을 제목과 한 덩어리로 친다(WebKit은 break-after: avoid를 따르지 않는다). */
+  .print-q h2::after {
+    content: "";
+    display: block;
+    height: 4.5em;
+    margin-bottom: -4.5em;
+  }
+
+  .print-q p {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    orphans: 3;
+    widows: 3;
+  }
+}
+
+.essay-doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 10px 0 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* 자료 파일: 기업 정보 아래 한 줄. 누르면 기본 프로그램으로 열고, 오른쪽에 끌어다 놓아도 올라간다 */
+.essay-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 20px;
+}
+
+.essay-files-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.essay-files .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.essay-file {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  transition: border-color .12s, background-color .12s;
+}
+
+.essay-file:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.essay-file-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.essay-file-open .icon {
+  flex: none;
+  color: var(--text-3);
+}
+
+.essay-file-name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.essay-file-size {
+  flex: none;
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.essay-file.busy {
+  opacity: .6;
+}
+
+.essay-file.busy .essay-file-open {
+  padding-right: 9px;
+  cursor: default;
+}
+
+.essay-file-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.essay-file-add:hover {
+  border-color: var(--text-3);
+  color: var(--text-2);
+}
+
+/* 파일을 끌고 오면 놓을 자리를 보여 준다 */
+.essay-editor {
+  border-radius: 12px;
+  transition: box-shadow .12s, background-color .12s;
+}
+
+.essay-editor.file-over {
+  background: rgba(79, 147, 236, .05);
+  box-shadow: 0 0 0 2px rgba(79, 147, 236, .55), 0 0 0 10px rgba(79, 147, 236, .05);
+}
+
+.essay-editor .add-question {
+  margin-top: 12px;
+}
+
+/* 좁은 창: 기업 목록을 위에 짧게, 자소서는 그 아래 */
+@media (max-width: 760px) {
+  .essay-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .essay-side {
+    position: static;
+    max-height: 280px;
+  }
+}
+
+/* 공고 상세의 '자소서 ›': 탭처럼 생겼지만 누르면 자소서 탭으로 간다 */
+.doc-tabs .essay-link .icon {
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+  opacity: .6;
+}
+
+/* ---------- 경험 정리: 자주 묻는 주제 · 키워드 제안 · STAR 틀 ---------- */
+/* 아직 경험이 없는 주제는 점선으로 비워 두고, 누르면 그 주제의 경험을 바로 적는다 */
+.topic-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px 0 5px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.topic-empty .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.topic-empty:hover {
+  border-color: var(--text-3);
+  color: var(--text-2);
+}
+
+.topic-strip + .keyword-filter {
+  padding-top: 0;
+}
+
+.topic-strip:has(+ .keyword-filter:not(:empty)) {
+  border-bottom: 0;
+}
+
+/* 경험 상세의 키워드 칸: 아직 붙이지 않은 주제를 아래 줄에 제안한다 */
+.keyword-suggest {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.keyword-suggest .topic-empty {
+  height: 20px;
+  font-size: 12px;
+  opacity: .8;
+}
+
+.editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.star-button {
+  font-size: 12.5px;
+}
+
+/* ---------- 자소서 탭: 문항에 연결한 경험을 그 자리에서 펼쳐 보기 ---------- */
+.experience-chip.open {
+  background: var(--tag-blue);
+}
+
+.exp-peek {
+  margin-top: 10px;
+  padding: 12px 14px 4px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 14px;
+  animation: exp-peek-in .18s var(--ease-out);
+}
+
+@keyframes exp-peek-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.exp-peek-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.exp-peek-head > span:not(.exp-peek-actions) {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.exp-peek-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.exp-peek-actions .text-button {
+  font-size: 13px;
+}
+
+.exp-peek-actions .icon-button {
+  width: 24px;
+  height: 24px;
+  color: var(--text-3);
+  font-size: 16px;
+}
+
+.exp-peek-desc,
+.exp-peek-result,
+.exp-peek-empty {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  line-height: 1.7;
+}
+
+.exp-peek-result b {
+  margin-right: 8px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.exp-peek-empty {
+  color: var(--text-3);
+}
+
+.exp-peek-body {
+  color: var(--text);
+  line-height: 1.75;
+}
+
+.exp-peek-body p,
+.exp-peek-body ul {
+  margin: 0 0 8px;
+}
+
+.exp-peek-body ul {
+  padding-left: 20px;
+}
+
+.exp-peek-body h2,
+.exp-peek-body h3 {
+  margin: 10px 0 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-peek {
+    animation: none;
+  }
+}
+
+/* ---------- 자소서 탭: 답변 복사 · 문항 순서 바꾸기 ---------- */
+.answer-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color .12s, border-color .12s, color .12s;
+}
+
+.answer-copy:hover {
+  border-color: var(--border-strong);
+  background: var(--hover);
+  color: var(--text);
+}
+
+.answer-copy .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.answer-copy .icon + .icon,
+.answer-copy.copied .icon:first-child {
+  display: none;
+}
+
+.answer-copy.copied .icon + .icon {
+  display: block;
+}
+
+.answer-copy.copied {
+  border-color: rgba(79, 176, 124, .45);
+  color: var(--c-green);
+}
+
+/* 번호를 잡고 끌어서 순서를 바꾼다 */
+.essay-editor [data-drag-handle] {
+  cursor: grab;
+  transition: background-color .12s, color .12s;
+}
+
+.essay-editor [data-drag-handle]:hover {
+  background: var(--active);
+  color: var(--text);
+}
+
+.essay-editor .question.dragging {
+  opacity: .45;
+}
+
+.essay-editor .question {
+  position: relative;
+}
+
+.essay-editor .question.drop-before::before,
+.essay-editor .question.drop-after::after {
+  position: absolute;
+  right: 8px;
+  left: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+  pointer-events: none;
+}
+
+.essay-editor .question.drop-before::before {
+  top: -9px;
+}
+
+.essay-editor .question.drop-after::after {
+  bottom: -9px;
+}
+
+/* 자주 보는 기록을 먼저 볼 수 있게 상단 요약을 작게 유지한다. */
+.goal-board { display: block; margin-bottom: 16px; }
+.goal-board-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; color: var(--text-2); font-size: 12px; }
+.goal-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.goal-columns[hidden] { display: none; }
+.goal-board[data-collapsed] .goal-board-toolbar { margin-bottom: 0; }
+.goal-col { padding: 6px 10px 8px; }
+.goal-col h3 { margin-top: 0; margin-bottom: 4px; }
+.gb-item { padding-top: 2px; padding-bottom: 2px; }
+.gb-empty { margin: 6px 0; }
+.board:has(.closed-interest-board) { grid-template-columns: repeat(6, minmax(168px, 1fr)); }
+.closed-interest-board { grid-column: 1 / -1; grid-row: 2; }
+.closed-interest-board .board-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+
+.question-top-count { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; padding: 7px 0; background: var(--surface); font-size: 13px; font-variant-numeric: tabular-nums; }
+.question-top-count .over { color: var(--danger); font-weight: 650; }
+.count-basis { color: var(--text-2); font-size: 12px; }
+.essay-company-search { width: 100%; margin-bottom: 12px; }
+.essay-company-search input { min-width: 0; width: 100%; }
+.essay-written { flex: none; font-size: 11px; color: var(--text-2); }
+.essay-question-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.essay-question-nav .ghost-button { min-height: 28px; padding: 3px 9px; font-size: 12px; }
+.question { scroll-margin-top: 12px; }
+:root:not([data-theme="light"]) { --text-2: rgb(var(--fg) / .74); --text-3: rgb(var(--fg) / .60); }
+
+:root:not([data-theme="light"]) :is(.gb-col h3, .essay-group-title) { color: var(--text-2); }
+:root:not([data-theme="light"]) :is(.essay-file-add, .gb-add, .text-button):not(:disabled) { color: var(--text-2); }
+:root:not([data-theme="light"]) .essay-file-add { border-color: var(--border-strong); background: var(--surface-2); }
+
+button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 700px) { .goal-columns { grid-template-columns: 1fr; } }
+
+/* 이번 주 할 일: 지원 현황 맨 위. 한 줄에 D-day · 날짜 · 종류 · 회사, 마감이면 오른쪽에 자소서 진행 */
+.week-agenda { margin: -4px 0 18px; padding: 12px 14px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.agenda-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.agenda-head h2 { margin: 0; font-size: 14px; font-weight: 650; color: var(--text); }
+.agenda-range { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.agenda-list { margin: 0; padding: 0; list-style: none; }
+.agenda-item { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); }
+.agenda-item:first-child { border-top: 0; }
+.agenda-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 3.2em 9.5em auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 6px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.agenda-open:hover { background: var(--surface-2); }
+.agenda-dday { color: var(--text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.agenda-dday.soon { color: var(--warning); font-weight: 650; }
+.agenda-date { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agenda-kind { justify-self: start; white-space: nowrap; }
+.agenda-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.agenda-role { margin-left: 8px; color: var(--text-2); font-weight: 400; }
+.agenda-essay { flex: none; padding: 3px 9px; border: 1px solid var(--border-strong); border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.agenda-essay.todo { border-color: color-mix(in srgb, var(--warning) 55%, transparent); color: var(--warning); }
+.agenda-essay:hover { background: var(--surface-2); }
+.agenda-more { margin: 4px 0 0 6px; }
+.agenda-empty { margin: 2px 0 2px; color: var(--text-2); font-size: 13px; }
+@media (max-width: 760px) {
+  .agenda-open { grid-template-columns: 3.2em auto minmax(0, 1fr); }
+  .agenda-date { display: none; }
+}
+
+/* 달력 일정 종류 글자(마감·면접·필기·발표·공고): 점과 같은 색으로, 회사 이름 앞에 */
+.calendar-event .event-kind { flex: none; font-size: 11.5px; font-weight: 650; letter-spacing: -0.01em; color: #5aa7f0; }
+.calendar-event.next .event-kind { color: #b48ce6; }
+.calendar-event.google .event-kind { color: #4dab9a; }
+.calendar-event.alio .event-kind { color: #e8835a; }
+.calendar-event.external .event-kind { color: #d9a54a; }
+:root[data-theme="light"] .calendar-event .event-kind { color: #1f6fc4; }
+:root[data-theme="light"] .calendar-event.next .event-kind { color: #7c4fc0; }
+:root[data-theme="light"] .calendar-event.google .event-kind { color: #2b7a6c; }
+:root[data-theme="light"] .calendar-event.alio .event-kind { color: #b4532a; }
+:root[data-theme="light"] .calendar-event.external .event-kind { color: #96701e; }
+
+/* 서류 통과율 옆의 곳 수(통과/결과 나온 곳): 비율이 몇 곳으로 계산됐는지 함께 보여 준다. */
+.pipeline-rate-count { margin-left: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }

@@ -274,7 +274,8 @@ lib/parse.mjs       공고 페이지·캘린더 일정에서 회사·직무·마
 lib/update.mjs      업데이트 버튼: Git으로 받은 폴더는 git, 아니면 GitHub 압축 파일
 lib/phone-auth.mjs  폰 비밀번호: 비밀번호·로그인 쿠키 해시, 계속 틀리면 잠깐 막기, 폰 로그인 화면
 index.html          화면 틀과 창(새 공고, 일정, 캘린더 연결)
-style.css           스타일. 폭별 규칙(@media)은 파일 끝에 넓은 화면 → 좁은 화면 순서로 둔다
+css/                스타일. 화면별 파일(01-theme-layout … 14-recent)을 index.html이 이름 순서대로 읽는다(뒤 파일이 앞을 덮으므로 순서 유지).
+                    새 규칙은 맞는 화면 파일 끝에, 폭별 규칙(@media)은 13-narrow-phone.css에 넓은 화면 → 좁은 화면 순서로 둔다
 js/main.js          시작점: 공통 이벤트 연결, 데이터 불러오기
 js/state.js         데이터와 현재 화면(다른 파일은 setData, setRoute로만 바꾼다)
 js/store.js         저장·재시도·다른 창과 맞추기, merge.js는 충돌 때 변경 합치기

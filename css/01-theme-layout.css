@@ -1,0 +1,310 @@
+/* 01-theme-layout.css — 색·글꼴 변수(어두운·밝은 화면), 기본 레이아웃
+   css/ 파일은 index.html에 적힌 순서(이름 순)대로 읽는다. 뒤 파일이 앞 파일을 덮어쓸 수 있으니 순서를 바꾸지 말 것. */
+
+/* 글꼴: Pretendard (SIL Open Font License 1.1, fonts/OFL.txt). 인터넷 없이도 같은 글꼴로 보이도록 앱 안에 둔다. */
+
+@font-face {
+  font-family: "Pretendard Variable";
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/PretendardVariable.woff2") format("woff2-variations"), url("/fonts/PretendardVariable.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #151516;
+  --sidebar: #1a1a1c;
+  --surface: #1d1d20;
+  --surface-2: #242427;
+  --elevated: #2b2b2f;
+  --hover: rgb(var(--fg) / .05);
+  --active: rgb(var(--fg) / .085);
+  --border: rgb(var(--fg) / .07);
+  --border-strong: rgb(var(--fg) / .13);
+  --text: rgb(var(--fg) / .93);
+  --text-2: rgb(var(--fg) / .66);
+  /* 흐린 글자도 어느 바탕(가장 밝은 --elevated 포함)에서나 명도 대비 4.5:1 이상 */
+  --text-3: rgb(var(--fg) / .52);
+  --accent: #3b82f6;
+  --accent-hover: #5591f7;
+  --accent-soft: rgba(59, 130, 246, .26);
+  --danger: #ff7b72;
+  /* 밝은 화면에서 바뀌는 값: 반투명 글자·선의 바탕색, 그림자 세기, 배지 글자 섞는 색 */
+  --fg: 255 255 255;
+  --shade: 1;
+  --tag-ink: #fff;
+  --tag-mix: 40%;
+  --accent-text: #6ea2f8;
+  --warning: #e7b35a;
+  --sunday: #e88c84;
+  --saturday: #8ab4ea;
+  --tag-gray: #3b3b3b;
+  --tag-brown: #5c3b2c;
+  --tag-orange: #7d4a1f;
+  --tag-yellow: #7a5a25;
+  --tag-green: #2b593f;
+  --tag-blue: #28456c;
+  --tag-purple: #4b3068;
+  --tag-pink: #69314c;
+  --tag-red: #6e3630;
+  /* 진행 상태 색: 배지·단계 막대·보드 칸이 같은 색을 쓴다. 어두운 배경에서 튀지 않게 채도를 낮췄다. */
+  --c-gray: #8f8f8f;
+  --c-brown: #b08468;
+  --c-orange: #df9152;
+  --c-yellow: #d6ab4c;
+  --c-green: #4fb07c;
+  --c-blue: #4f93ec;
+  --c-purple: #9d7ee2;
+  --c-pink: #d9709f;
+  --c-red: #e06a5f;
+  --c-teal: #45b1a8;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --radius: 8px;
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+  font-size: 14.5px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 0;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* ---------- 밝은 화면 ----------
+   위 어두운 값과 같은 이름을 밝은 값으로 바꾼다. 반투명 글자·선은 --fg(검정 쪽)를 바탕으로 같은 투명도를 쓴다. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --sidebar: #f7f7f5;
+  --surface: #fafaf9;
+  --surface-2: #f3f3f1;
+  --elevated: #ffffff;
+  --fg: 28 28 32;
+  --shade: .32;
+  --hover: rgb(var(--fg) / .045);
+  --active: rgb(var(--fg) / .075);
+  --border: rgb(var(--fg) / .09);
+  --border-strong: rgb(var(--fg) / .16);
+  --text: rgb(var(--fg) / .92);
+  /* 흰 바탕은 같은 투명도라도 대비가 낮다. --text-3이 4.5:1을 넘도록 올리고, --text-2도 함께 올려 둘의 차이를 남긴다. */
+  --text-2: rgb(var(--fg) / .74);
+  --text-3: rgb(var(--fg) / .62);
+  --accent: #2f74e8;
+  --accent-hover: #2563d6;
+  --accent-soft: rgba(47, 116, 232, .18);
+  --accent-text: #2563d6;
+  --danger: #d4443a;
+  --warning: #a8740f;
+  --sunday: #d2493d;
+  --saturday: #2f6fd0;
+  --tag-ink: #000;
+  --tag-mix: 68%;
+  --tag-gray: #ececea;
+  --tag-brown: #f1e6de;
+  --tag-orange: #fbe7d6;
+  --tag-yellow: #f8eed2;
+  --tag-green: #dff0e5;
+  --tag-blue: #dde9fb;
+  --tag-purple: #ece3f8;
+  --tag-pink: #f8e1ec;
+  --tag-red: #fae2df;
+  --c-gray: #8a8a8a;
+  --c-brown: #9a6b4f;
+  --c-orange: #d0772f;
+  --c-yellow: #c08f1e;
+  --c-green: #2f9a63;
+  --c-blue: #3b7fdc;
+  --c-purple: #8461d6;
+  --c-pink: #c9518a;
+  --c-red: #d2493d;
+  --c-teal: #2a9a90;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+[contenteditable]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.placeholder,
+.faint {
+  color: var(--text-3);
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+/* ---------- 레이아웃 ---------- */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 8px;
+  background: var(--sidebar);
+  border-right: 1px solid rgb(var(--fg) / .05);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #1c1c1e;
+  box-shadow: inset 0 0 0 1px rgb(var(--fg) / .13);
+  color: #f2f2f2;
+}
+
+.brand-mark svg {
+  width: 15px;
+  height: 15px;
+}
+
+.brand-name {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+.primary-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.primary-nav button,
+.side-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.primary-nav button:hover,
+.side-action:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.primary-nav button.active {
+  background: rgb(var(--fg) / .075);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px rgb(var(--fg) / .04);
+}
+
+.sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.side-action {
+  height: 30px;
+  font-size: 13px;
+}
+
+.side-action:disabled { opacity: .55; cursor: wait; }
+.update-state { padding: 4px 10px 6px; color: var(--text-3); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.update-state.error { color: var(--danger); }
+
+#save-state {
+  padding: 8px 10px 2px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* 사이드바를 숨겨도 표·카드가 너무 퍼지지 않게, 본문은 읽기 좋은 폭까지만 넓히고 가운데에 둔다. */
+main {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(44px, 6.5vh, 72px) clamp(24px, 3vw, 48px) 64px;
+  outline: none;
+}
+
+main.detail-page {
+  max-width: 920px;
+  padding-top: clamp(24px, 4vh, 40px);
+}
+
+main.calendar-page {
+  max-width: 1440px;
+  padding: 24px 24px 20px;
+}
