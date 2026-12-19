@@ -116,6 +116,24 @@ export const shownTime = event => event.time && !(event.time === '00:00' && even
 
 export const newQuestion = (title = '', answer = '') => ({ id: uid(), title, limit: null, answer, experienceIds: [] });
 
+// ---------- 자소서 답변 이전 기록 ----------
+// 답변을 고치기 시작할 때, 고치기 전 내용을 남긴다. 계속 쓰는 동안은 historyGapMs(10분)에 한 번만 남기고,
+// 문항마다 최근 historyLimit(20)개까지 둔다. 되돌릴 때도 지금 내용을 먼저 남겨, 되돌린 것을 다시 되돌릴 수 있다.
+export const historyGapMs = 10 * 60_000;
+export const historyLimit = 20;
+
+export function snapshotAnswer(question, previous, now = Date.now(), { force = false } = {}) {
+  const text = String(previous || '');
+  if (!text.trim()) return false;
+  const history = question.history ||= [];
+  const last = history.at(-1);
+  if (last?.answer === text) return false;
+  if (!force && last && now - Date.parse(last.at) < historyGapMs) return false;
+  history.push({ at: new Date(now).toISOString(), answer: text });
+  if (history.length > historyLimit) history.splice(0, history.length - historyLimit);
+  return true;
+}
+
 // ---------- 다른 곳에 쓴 답변 다시 쓰기 ----------
 // 문항 제목을 자주 나오는 종류로 묶는다. 띄어쓰기는 무시하고, 한 문항이 여러 종류에 들 수 있다.
 export const essayTopics = [

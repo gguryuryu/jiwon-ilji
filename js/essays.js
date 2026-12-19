@@ -3,9 +3,9 @@
 import { main } from './dom.js';
 import { shareMenuHtml } from './essay-pdf.js';
 import { filesHtml } from './files.js';
-import { essayGroups, experiencePlainText, similarAnswers, statusColor, statusTag } from './model.js';
+import { essayGroups, experiencePlainText, similarAnswers, snapshotAnswer, statusColor, statusTag } from './model.js';
 import { markdownToHtml } from './experiences.js';
-import { renderQuestions, wireQuestions } from './posting-detail.js';
+import { refreshHistoryButton, renderQuestions, wireQuestions } from './posting-detail.js';
 import { navTo, routeHash } from './router.js';
 import { persist } from './store.js';
 import { reducedMotion, showToast } from './ui.js';
@@ -200,11 +200,11 @@ main.addEventListener('click', event => {
   const toggle = event.target.closest('[data-reuse-answer]');
   const close = () => { section.querySelector('.reuse-peek')?.remove(); section.querySelector('[data-reuse-answer]')?.setAttribute('aria-expanded', 'false'); };
   if (toggle) {
-    if (section.querySelector('.reuse-peek')) { close(); return; }
+    if (section.querySelector('.reuse-peek:not(.history-peek)')) { close(); return; }
+    section.querySelector('.history-peek')?.remove(); section.querySelector('[data-history-answer]')?.setAttribute('aria-expanded', 'false');
     const question = item.questions.find(entry => entry.id === section.dataset.qid); if (!question) return;
     section.insertAdjacentHTML('beforeend', reusePeekHtml(item, question));
-    // 세 줄 안에 다 보이는 답변은 '전체 보기'가 필요 없다.
-    section.querySelectorAll('.reuse-item').forEach(entry => { const text = entry.querySelector('.reuse-text'); if (text.scrollHeight <= text.clientHeight + 1) entry.querySelector('[data-reuse-more]').hidden = true; });
+    hideShortMore(section); // 세 줄 안에 다 보이는 답변은 '전체 보기'가 필요 없다.
     toggle.setAttribute('aria-expanded', 'true');
     return;
   }
@@ -219,9 +219,57 @@ main.addEventListener('click', event => {
   const [postingId, questionId] = insert.dataset.reuseInsert.split(':');
   const source = data.postings.find(posting => posting.id === postingId)?.questions?.find(question => question.id === questionId);
   if (!source) return;
+  const target = item.questions.find(entry => entry.id === section.dataset.qid);
+  if (target && snapshotAnswer(target, target.answer, Date.now(), { force: true })) refreshHistoryButton(section, target);
   insertIntoAnswer(section.querySelector('.question-answer'), source.answer.trim());
   close();
   showToast('답변에 넣었어요. ⌘Z(Ctrl+Z)로 되돌릴 수 있어요.');
+});
+
+// ---------- 이전 기록 보고 되돌리기 ----------
+const historyTime = at => { const date = new Date(at); return `${date.getMonth() + 1}월 ${date.getDate()}일 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; };
+
+function historyPeekHtml(question) {
+  const entries = [...(question.history || [])].map((entry, index) => ({ ...entry, index })).reverse();
+  return `<div class="exp-peek reuse-peek history-peek">
+    <div class="exp-peek-head"><strong>이전 기록</strong><span>고치기 시작하기 전 답변을 남겨 둬요(10분에 한 번, 최근 20개)</span>
+      <span class="exp-peek-actions"><button type="button" class="icon-button" data-reuse-close aria-label="닫기">×</button></span></div>
+    <ul class="reuse-list">${entries.map(entry => `<li class="reuse-item">
+      <div class="reuse-meta"><strong>${historyTime(entry.at)}</strong><span class="reuse-count" title="공백 포함">${charCount(entry.answer).withSpaces.toLocaleString()}자</span></div>
+      <p class="reuse-text">${esc(entry.answer)}</p>
+      <div class="reuse-actions"><button type="button" class="text-button" data-reuse-more aria-expanded="false">전체 보기</button><button type="button" class="text-button" data-history-restore="${entry.index}" title="지금 답변은 이전 기록에 남기고, 이 내용으로 바꿔요">이 내용으로 되돌리기</button></div>
+    </li>`).join('')}</ul>
+  </div>`;
+}
+
+const hideShortMore = section => section.querySelectorAll('.reuse-item').forEach(entry => { const text = entry.querySelector('.reuse-text'); if (text.scrollHeight <= text.clientHeight + 1) entry.querySelector('[data-reuse-more]').hidden = true; });
+
+main.addEventListener('click', event => {
+  if (view !== 'essays') return;
+  const section = event.target.closest('.question'); if (!section) return;
+  const item = data.postings.find(posting => posting.id === selectedId); if (!item) return;
+  const question = item.questions.find(entry => entry.id === section.dataset.qid); if (!question) return;
+  const toggle = event.target.closest('[data-history-answer]');
+  if (toggle) {
+    const open = section.querySelector('.history-peek');
+    section.querySelector('.reuse-peek')?.remove();
+    section.querySelectorAll('[data-reuse-answer], [data-history-answer]').forEach(button => button.setAttribute('aria-expanded', 'false'));
+    if (open) return;
+    section.insertAdjacentHTML('beforeend', historyPeekHtml(question));
+    section.querySelector('[data-history-answer]').setAttribute('aria-expanded', 'true');
+    hideShortMore(section);
+    return;
+  }
+  const restore = event.target.closest('[data-history-restore]'); if (!restore) return;
+  const entry = question.history?.[Number(restore.dataset.historyRestore)]; if (!entry) return;
+  // 지금 답변을 먼저 기록에 남기고(되돌린 것도 다시 되돌릴 수 있게), 답변 전체를 바꾼다. ⌘Z로도 되돌릴 수 있다.
+  snapshotAnswer(question, question.answer, Date.now(), { force: true });
+  const answer = section.querySelector('.question-answer');
+  answer.focus(); answer.select();
+  if (!document.execCommand('insertText', false, entry.answer)) { answer.value = entry.answer; answer.dispatchEvent(new Event('input', { bubbles: true })); }
+  section.querySelector('.history-peek')?.remove();
+  refreshHistoryButton(section, question);
+  showToast('이전 기록으로 되돌렸어요. 바꾸기 전 답변도 이전 기록에 남겼어요.');
 });
 
 // ---------- 답변 복사 ----------
