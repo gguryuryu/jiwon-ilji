@@ -3,14 +3,14 @@
 import { main } from './dom.js';
 import { shareMenuHtml } from './essay-pdf.js';
 import { filesHtml } from './files.js';
-import { essayGroups, experiencePlainText, statusColor, statusTag } from './model.js';
+import { essayGroups, experiencePlainText, similarAnswers, statusColor, statusTag } from './model.js';
 import { markdownToHtml } from './experiences.js';
 import { renderQuestions, wireQuestions } from './posting-detail.js';
 import { navTo, routeHash } from './router.js';
 import { persist } from './store.js';
 import { reducedMotion, showToast } from './ui.js';
 import { data, selectedId, setRoute, view } from './state.js';
-import { copyText, dDay, escapeHtml as esc, formatDate, icon } from './util.js';
+import { charCount, copyText, dDay, escapeHtml as esc, formatDate, icon } from './util.js';
 
 let companySearch = '';
 let lastPicked = ''; // 다른 탭에 다녀와도 보던 기업으로 돌아온다.
@@ -166,6 +166,62 @@ main.addEventListener('click', event => {
     const experience = data.experiences.find(entry => entry.id === insert.dataset.expInsert);
     if (experience) insertIntoAnswer(question.querySelector('.question-answer'), experiencePlainText(experience));
   }
+});
+
+// ---------- 다른 곳에 쓴 답변 불러오기 ----------
+// 다른 기업에 쓴 같은 종류의 답변(지원 동기, 갈등 해결 …)을 문항 아래에 펼쳐 보고, 골라서 답변에 넣는다.
+function reuseItemHtml({ posting, question }, limit) {
+  const count = charCount(question.answer).withSpaces;
+  const over = limit && count > limit;
+  const key = `${posting.id}:${question.id}`;
+  return `<li class="reuse-item">
+    <div class="reuse-meta"><strong>${esc(posting.organization || '이름 없음')}</strong>${posting.role ? `<span>${esc(posting.role)}</span>` : ''}<span class="reuse-count${over ? ' over' : ''}" title="공백 포함">${count.toLocaleString()}자${over ? ` · 제한보다 ${(count - limit).toLocaleString()}자 많음` : ''}</span></div>
+    ${question.title?.trim() ? `<p class="reuse-question">${esc(question.title)}</p>` : ''}
+    <p class="reuse-text">${esc(question.answer.trim())}</p>
+    <div class="reuse-actions"><button type="button" class="text-button" data-reuse-more aria-expanded="false">전체 보기</button><button type="button" class="text-button" data-reuse-insert="${esc(key)}" title="답변이 비었으면 그대로 채우고, 쓴 내용이 있으면 커서 자리에 넣어요">불러오기</button></div>
+  </li>`;
+}
+
+function reusePeekHtml(item, question) {
+  const { matched, topics, items } = similarAnswers(data.postings, item, question);
+  const note = matched ? `같은 종류: ${topics.join(' · ')}` : topics.length ? '같은 종류의 답변이 없어 다른 답변을 모두 보여 줘요' : '문항 제목으로 종류를 알 수 없어 다른 답변을 모두 보여 줘요';
+  const limit = Number(question.limit) || 0;
+  return `<div class="exp-peek reuse-peek">
+    <div class="exp-peek-head"><strong>다른 곳에 쓴 답변</strong><span>${esc(note)}</span>
+      <span class="exp-peek-actions"><button type="button" class="icon-button" data-reuse-close aria-label="닫기">×</button></span></div>
+    ${items.length ? `<ul class="reuse-list">${items.map(entry => reuseItemHtml(entry, limit)).join('')}</ul>` : '<p class="exp-peek-empty">다른 기업에 쓴 답변이 없어요.</p>'}
+  </div>`;
+}
+
+main.addEventListener('click', event => {
+  if (view !== 'essays') return;
+  const section = event.target.closest('.question'); if (!section) return;
+  const item = data.postings.find(posting => posting.id === selectedId); if (!item) return;
+  const toggle = event.target.closest('[data-reuse-answer]');
+  const close = () => { section.querySelector('.reuse-peek')?.remove(); section.querySelector('[data-reuse-answer]')?.setAttribute('aria-expanded', 'false'); };
+  if (toggle) {
+    if (section.querySelector('.reuse-peek')) { close(); return; }
+    const question = item.questions.find(entry => entry.id === section.dataset.qid); if (!question) return;
+    section.insertAdjacentHTML('beforeend', reusePeekHtml(item, question));
+    // 세 줄 안에 다 보이는 답변은 '전체 보기'가 필요 없다.
+    section.querySelectorAll('.reuse-item').forEach(entry => { const text = entry.querySelector('.reuse-text'); if (text.scrollHeight <= text.clientHeight + 1) entry.querySelector('[data-reuse-more]').hidden = true; });
+    toggle.setAttribute('aria-expanded', 'true');
+    return;
+  }
+  if (event.target.closest('[data-reuse-close]')) { close(); return; }
+  const more = event.target.closest('[data-reuse-more]');
+  if (more) {
+    const open = more.closest('.reuse-item').classList.toggle('expanded');
+    more.textContent = open ? '접기' : '전체 보기'; more.setAttribute('aria-expanded', String(open));
+    return;
+  }
+  const insert = event.target.closest('[data-reuse-insert]'); if (!insert) return;
+  const [postingId, questionId] = insert.dataset.reuseInsert.split(':');
+  const source = data.postings.find(posting => posting.id === postingId)?.questions?.find(question => question.id === questionId);
+  if (!source) return;
+  insertIntoAnswer(section.querySelector('.question-answer'), source.answer.trim());
+  close();
+  showToast('답변에 넣었어요. ⌘Z(Ctrl+Z)로 되돌릴 수 있어요.');
 });
 
 // ---------- 답변 복사 ----------

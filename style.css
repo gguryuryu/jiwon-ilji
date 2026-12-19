@@ -6087,3 +6087,19 @@ button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allo
 .phone-url .secondary-button { display: inline-flex; align-items: center; gap: 6px; }
 .phone-url .icon { width: 15px; height: 15px; }
 .phone-dialog .field-help.error { color: var(--danger); }
+
+/* ---------- 자소서 탭: 다른 곳에 쓴 답변 불러오기 ---------- */
+.answer-reuse { height: 28px; }
+.answer-reuse[aria-expanded="true"] { border-color: var(--border-strong); background: var(--hover); color: var(--text); }
+.reuse-list { max-height: 420px; margin: 0 -6px; padding: 0 6px 6px; overflow-y: auto; list-style: none; }
+.reuse-item { padding: 10px 0; border-top: 1px solid var(--border); }
+.reuse-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.reuse-meta > span { color: var(--text-3); font-size: 13px; }
+.reuse-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.reuse-count.over { color: var(--danger); }
+.reuse-question { margin: 4px 0 0; color: var(--text-2); font-size: 13px; }
+.reuse-text { display: -webkit-box; margin: 6px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--text); line-height: 1.7; white-space: pre-wrap; }
+.reuse-item.expanded .reuse-text { display: block; }
+.reuse-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+.reuse-actions .text-button { height: 28px; font-size: 13px; }
+.reuse-actions [data-reuse-insert] { color: var(--accent-text); font-weight: 600; }
