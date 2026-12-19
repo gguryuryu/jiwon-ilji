@@ -6146,3 +6146,7 @@ button:disabled, input:disabled, select:disabled { opacity: .4; cursor: not-allo
 .phone-password .field-help { grid-column: 1 / -1; margin: 0; }
 .phone-password-change { margin-top: 6px; }
 .phone-password-change summary { color: var(--text-2); font-size: 13px; cursor: pointer; }
+
+/* 자소서: 답변 이전 기록 */
+.answer-history { height: 28px; }
+.answer-history[aria-expanded="true"] { border-color: var(--border-strong); background: var(--hover); color: var(--text); }

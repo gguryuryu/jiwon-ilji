@@ -67,3 +67,19 @@ test('자소서 다시 쓰기: 문항 종류를 띄어쓰기와 상관없이 묶
   assert.equal(unknown.matched, false);
   assert.deepEqual(unknown.items.map(entry => entry.question.answer), ['B 답변', '가 답변', '나 답변']);
 });
+
+test('자소서 이전 기록: 고치기 시작할 때 전 내용을 10분에 한 번 남기고, 같은 내용·빈 답변은 남기지 않으며 20개까지 둔다', async () => {
+  const { snapshotAnswer, historyGapMs, historyLimit } = await import('../js/model.js');
+  const question = { answer: '' };
+  const start = Date.parse('2026-12-01T09:00:00Z');
+  assert.equal(snapshotAnswer(question, '', start), false);
+  assert.equal(snapshotAnswer(question, '첫 답변', start), true);
+  assert.equal(snapshotAnswer(question, '조금 고침', start + 60_000), false, '10분 안에는 하나만');
+  assert.equal(snapshotAnswer(question, '조금 고침', start + historyGapMs), true);
+  assert.equal(snapshotAnswer(question, '조금 고침', start + historyGapMs * 3), false, '마지막 기록과 같으면 남기지 않는다');
+  assert.equal(snapshotAnswer(question, '되돌리기 전', start + historyGapMs + 1000, { force: true }), true, '되돌릴 때는 시간과 상관없이');
+  assert.deepEqual(question.history.map(entry => entry.answer), ['첫 답변', '조금 고침', '되돌리기 전']);
+  for (let index = 0; index < 30; index++) snapshotAnswer(question, `답변 ${index}`, start + historyGapMs * (index + 5));
+  assert.equal(question.history.length, historyLimit);
+  assert.equal(question.history.at(-1).answer, '답변 29');
+});
