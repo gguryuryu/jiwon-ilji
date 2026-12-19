@@ -276,6 +276,8 @@ export function migrate(value) {
     delete item.essay;
     if (!Array.isArray(item.interviewQuestions)) item.interviewQuestions = [];
     if (!Array.isArray(item.interviewReviews)) item.interviewReviews = [];
+    // 진행 상태가 바뀐 날 기록(돌아보기의 '걸린 시간'). 예전 공고는 지금 상태만 날짜 없이 남긴다.
+    if (!Array.isArray(item.statusLog)) item.statusLog = [{ status: item.status, at: '' }];
     for (const question of [...item.questions, ...item.interviewQuestions]) if (!Array.isArray(question.experienceIds)) question.experienceIds = [];
   }
   return value;

@@ -3,6 +3,7 @@ import { renderCalendar } from './calendar.js';
 import { renderEssays } from './essays.js';
 import { main } from './dom.js';
 import { renderExperienceDetail, renderExperiences } from './experiences.js';
+import { renderInsights } from './insights.js';
 import { blankExperience } from './model.js';
 import { renderProfile } from './profile.js';
 import { tidyProfile } from './profile-model.js';
@@ -14,7 +15,7 @@ import { persist, saveCurrentEditor } from './store.js';
 import { reducedMotion } from './ui.js';
 
 // 화면 이동을 브라우저 기록에 남겨 뒤로·앞으로 가기(마우스 버튼, ⌘[ 포함)가 동작하게 한다.
-export const routeHash = (next, id) => next === 'postings' && id ? `#/peek/${id}` : ({ 'posting-detail': `#/postings/${id}`, calendar: '#/calendar', profile: '#/profile', essays: id ? `#/essays/${id}` : '#/essays', experiences: '#/experiences', 'experience-detail': `#/experiences/${id}` })[next] || '#/';
+export const routeHash = (next, id) => next === 'postings' && id ? `#/peek/${id}` : ({ 'posting-detail': `#/postings/${id}`, calendar: '#/calendar', profile: '#/profile', essays: id ? `#/essays/${id}` : '#/essays', experiences: '#/experiences', insights: '#/insights', 'experience-detail': `#/experiences/${id}` })[next] || '#/';
 
 export function routeFrom(hash) {
   const [, section = '', id = ''] = decodeURIComponent(hash || '').replace(/^#/, '').split('/');
@@ -24,6 +25,7 @@ export function routeFrom(hash) {
   if (section === 'calendar') return { view: 'calendar', id: null };
   // 없앤 공부 기록·집중 루프 주소(#/study, #/lab)는 아래 기본값(지원 현황)으로 연다.
   if (section === 'profile') return { view: 'profile', id: null };
+  if (section === 'insights') return { view: 'insights', id: null };
   if (section === 'essays') return { view: 'essays', id: id || null };
   return { view: 'postings', id: null };
 }
@@ -92,6 +94,7 @@ export function render() {
   else if (view === 'essays') renderEssays();
   else if (view === 'experiences') renderExperiences();
   else if (view === 'experience-detail') renderExperienceDetail();
+  else if (view === 'insights') renderInsights();
   updatePeek();
   const peekBody = main.querySelector('#peek .peek-scroll'); if (peekBody) peekBody.scrollTop = peekScroll;
 }

@@ -200,6 +200,15 @@
 - 칸에서 Enter를 누르면 다음 칸으로 갑니다. 추가만 하고 비워 둔 줄은 다른 화면으로 가면 정리됩니다.
 - 주민등록번호 전체나 계좌번호처럼 민감한 정보는 적지 않는 것을 권합니다.
 
+### 돌아보기
+
+지금까지의 지원 기록으로 어디서 통과하고 어디서 막히는지 봅니다.
+
+- **지원 흐름**: 지원 → 서류 통과 → 면접까지 → 최종 합격으로 몇 곳씩 갔는지 봅니다(관심·지원 포기는 빼고 셉니다).
+- **직무별 · 고용형태별 서류 통과**: 서류 결과가 나온 곳만 셉니다. 결과가 5곳보다 적으면 비율 대신 곳 수만 보여 줍니다.
+- **서류 결과까지 걸린 날**: 진행 상태를 서류 통과나 불합격으로 바꾼 날을 기록해, 마감부터 결과까지 며칠 걸렸는지 봅니다. 이 기록은 이 기능이 생긴 뒤부터 쌓입니다.
+- **면접에서 받은 질문**: 면접 후기의 받은 질문을 모아 자주 나온 질문과 종류(지원 동기·갈등 해결 등)를 봅니다.
+
 ---
 
 ## 폰에서 보기 (Tailscale)
@@ -270,6 +279,7 @@ js/goals.js         지원 현황 위의 목표 · 해 온 것 보드, 목표 �
 js/postings.js      지원 현황(표·보드·단계 요약), posting-detail.js 상세, interview.js 면접 후기, peek.js 사이드 피크, date-field.js 날짜 칸, label-pick.js 다음 일정 이름 목록
 js/essays.js        자소서 탭(왼쪽 기업 목록 + 오른쪽 작성. 문항 편집은 posting-detail.js와 같이 씀), files.js 기업별 자료 파일, essay-pdf.js 공유(PDF)
 js/profile.js       인적사항, 계산은 profile-model.js
+js/insights.js      돌아보기, 계산(통과율·걸린 날·받은 질문·상태 바뀐 날 기록)은 insights-model.js
 js/experiences.js   경험 정리, calendar.js·ics.js·event-dialog.js 달력, posting-dialog.js 새 공고 창
 js/phone.js         폰에서 열기 창(Tailscale 상태 확인 · 연결 켜기 · 주소 QR), QR 무늬는 qr.js
 js/util.js, model.js, ui.js, dom.js   공통 도구, 상태 규칙, 알림·움직임, 자주 쓰는 화면 요소
