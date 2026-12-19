@@ -1,6 +1,7 @@
 // 서버 저장: 판 번호 확인, 재시도, 다른 창과 맞추기, 자동 저장
 import { syncEditor } from './experiences.js';
 import { mergeInto } from './merge.js';
+import { logStatusChanges } from './insights-model.js';
 import { migrate } from './model.js';
 import { data, emptyData, setData } from './state.js';
 import { isEditing, safeRender, setSaveState, showToast } from './ui.js';
@@ -39,6 +40,7 @@ export function persist() {
 async function sendSave() {
   saveWaiting = false;
   clearTimeout(retryTimer);
+  logStatusChanges(data.postings); // 진행 상태가 바뀌었으면 바뀐 날을 남긴다(돌아보기의 '걸린 시간').
   const sent = JSON.stringify(data);
   let response;
   try {
