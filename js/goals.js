@@ -73,9 +73,18 @@ function column(key, title, items, render, empty, add) {
     ${more > 0 ? `<button type="button" class="gb-more" data-action="all-goals">${more}개 더 보기</button>` : ''}</div>`;
 }
 
+// 접어 두었을 때도 한 줄로 요약한다: 진행 중 · 남은 목표 · 해 온 것 수와, 진행 중인 목표의 다음 할 일.
+function collapsedSummary() {
+  const doing = goalsIn('doing'); const todo = goalsIn('todo'); const done = doneEntries();
+  if (!doing.length && !todo.length && !done.length) return '<span class="gb-summary">목표나 자격증을 적어 두면 여기서 한 줄로 보여 줘요.</span>';
+  const counts = [['진행 중', doing.length], ['남은 목표', todo.length], ['해 온 것', done.length]].filter(([, count]) => count).map(([label, count]) => `${label} <strong>${count}</strong>`).join(' · ');
+  const next = doing.map(goal => ({ goal, task: goal.tasks.find(task => !task.done) })).find(entry => entry.task);
+  return `<span class="gb-summary">${counts}${next ? `<span class="gb-summary-next">다음 할 일: ${escapeHtml(next.task.text)} <span class="faint">(${escapeHtml(next.goal.title || '제목 없는 목표')})</span></span>` : ''}</span>`;
+}
+
 export function goalStripHtml() {
   return `<section class="goal-board" id="goal-strip" aria-label="목표와 해 온 것"${goalsCollapsed ? ' data-collapsed="true"' : ''}>
-    <div class="goal-board-toolbar"><span>목표 · 해 온 것</span><button type="button" class="text-button" data-action="toggle-goals" aria-expanded="${!goalsCollapsed}" aria-controls="goal-columns">${goalsCollapsed ? '펼치기' : '접기'}</button></div>
+    <div class="goal-board-toolbar"><span>목표 · 해 온 것</span>${goalsCollapsed ? collapsedSummary() : ''}<button type="button" class="text-button" data-action="toggle-goals" aria-expanded="${!goalsCollapsed}" aria-controls="goal-columns">${goalsCollapsed ? '펼치기' : '접기'}</button></div>
     <div class="goal-columns" id="goal-columns"${goalsCollapsed ? ' hidden' : ''}>
     ${column('done', '해 온 것', doneEntries(), doneItem, '이룬 목표, 자격증, 어학 점수가 여기에 쌓여요.', '')}
     ${column('doing', '진행 중', goalsIn('doing'), doingItem, '지금 하고 있는 목표', 'new-goal')}
