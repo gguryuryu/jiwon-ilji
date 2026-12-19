@@ -316,3 +316,19 @@ test('자동 백업: 덮어쓰기 전 파일을 backups/ 에 남기고, 최근 �
     assert.equal(has('010000'), ago <= 5, `${ago}일 전 첫 백업`);
   }
 });
+
+test('스타일: index.html은 css/ 파일을 빠짐없이 이름 순서대로 읽고, 서버는 css/ 폴더를 내준다', async t => {
+  const html = await readFile(join(root, 'index.html'), 'utf8');
+  const linked = [...html.matchAll(/<link rel="stylesheet" href="\/(css\/[^"]+)">/g)].map(match => match[1]);
+  const files = (await readdir(join(root, 'css'))).filter(name => name.endsWith('.css')).sort().map(name => `css/${name}`);
+  assert.deepEqual(linked, files);
+  const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
+  const at = port + 105;
+  const server = startServer(dataDir, { at });
+  t.after(async () => { server.child.kill(); await server.exited; await rm(dataDir, { recursive: true, force: true }); });
+  await waitForServer(at);
+  const response = await request(`/${files[0]}`, { to: at });
+  assert.equal(response.status, 200);
+  assert.match(response.headers['content-type'], /text\/css/);
+  assert.equal((await request('/css/../server.mjs', { to: at })).status, 404);
+});

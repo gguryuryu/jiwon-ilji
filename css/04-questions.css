@@ -1,0 +1,208 @@
+/* 04-questions.css — 자소서·면접 준비·면접 후기 문항
+   css/ 파일은 index.html에 적힌 순서(이름 순)대로 읽는다. 뒤 파일이 앞 파일을 덮어쓸 수 있으니 순서를 바꾸지 말 것. */
+
+/* ---------- 자소서 · 면접 준비 · 면접 후기 탭 ---------- */
+
+.doc-tabs {
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.doc-tabs-section {
+  padding-top: 12px;
+}
+
+.tab-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--hover);
+  color: var(--text-3);
+  font-size: 11.5px;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-tab.active .tab-count {
+  color: var(--text-2);
+}
+
+.tab-panel:not([hidden]) {
+  animation: panel-in .2s var(--ease-out);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.panel-hint {
+  margin: -4px 0 16px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.interview-question .question-answer {
+  min-height: 80px;
+}
+
+.interview-question .question-index {
+  font-size: 11px;
+  letter-spacing: -.02em;
+}
+
+.prep-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.quick-questions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.quick-label {
+  margin-right: 4px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.quick-question {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px 0 7px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  transition: background-color .12s, color .12s, border-color .12s;
+}
+
+.quick-question .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.quick-question:hover {
+  border-style: solid;
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* 면접 후기 카드 */
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.review .question-index .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.review .question-index {
+  background: color-mix(in srgb, var(--c-green) 18%, transparent);
+  color: color-mix(in srgb, var(--c-green) 60%, var(--tag-ink));
+}
+
+.review-field {
+  display: block;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.review-head + .review-field,
+.question-head + .review-field {
+  margin-top: 10px;
+}
+
+.review-field > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.review-field textarea {
+  font-size: 14.5px;
+  line-height: 1.75;
+}
+
+.review .question-foot {
+  justify-content: flex-start;
+}
+
+.asked-to-prep {
+  height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.asked-to-prep:disabled {
+  color: var(--text-3);
+  cursor: default;
+  opacity: .6;
+}
+
+.rich-editor {
+  min-height: 240px;
+  padding: 2px 0 28px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.8;
+  outline: none;
+}
+
+.rich-editor:empty:before {
+  content: attr(data-placeholder);
+  color: var(--text-3);
+}
+
+.rich-editor p {
+  margin: 0 0 12px;
+}
+
+.rich-editor h2 {
+  margin: 18px 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.rich-editor h3 {
+  margin: 14px 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.rich-editor ul {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.rich-editor li {
+  margin: 2px 0;
+}
+
+.editor-foot {
+  color: var(--text-3);
+  font-size: 12px;
+}

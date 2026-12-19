@@ -1,0 +1,252 @@
+/* 05-calendar.css — 월간 달력
+   css/ 파일은 index.html에 적힌 순서(이름 순)대로 읽는다. 뒤 파일이 앞 파일을 덮어쓸 수 있으니 순서를 바꾸지 말 것. */
+
+/* ---------- 달력 ---------- */
+
+.calendar-toolbar {
+  min-height: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.calendar-title {
+  margin: 0 10px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.month-nav .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.calendar-toolbar .spacer {
+  flex: 1;
+}
+
+.source-note {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.source-note.error {
+  color: var(--danger);
+}
+
+/* 제목과 요일 줄은 스크롤해도 위에 남는다. */
+
+.calendar-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  margin: -24px -24px 0;
+  padding: 24px 24px 0;
+  overflow: hidden;
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--border);
+}
+
+.calendar-wrap {
+  overflow-x: auto;
+  container: calendar / inline-size;
+}
+
+/* 달마다 한 덩어리. 사이에 달 제목을 둔다. */
+
+.month-heading {
+  position: relative;
+  margin: 26px 0 10px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+
+.calendar-month:first-child .month-heading {
+  margin-top: 14px;
+}
+
+.calendar-sentinel {
+  height: 1px;
+}
+
+.calendar-grid {
+  /* 칩 한 줄 높이. 긴 기관 이름은 두 줄까지 늘어나므로, 줄 높이 계산(calendar.js)은 두 줄 자리(--calendar-event-room)로 잡는다. */
+  --calendar-event-height: 24px;
+  --calendar-event-room: 40px;
+  height: calc(100dvh - 230px);
+  min-height: var(--calendar-min-height);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 700px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  border-color: rgb(var(--fg) / .06);
+}
+
+.calendar-day {
+  min-width: 0;
+  min-height: 0;
+  padding: 3px 4px 5px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-color: rgb(var(--fg) / .06);
+}
+
+.calendar-day.outside {
+  background: rgb(var(--fg) / .018);
+}
+
+.date-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 24px;
+  margin-bottom: 2px;
+}
+
+.weekday {
+  padding-left: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.date-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 13px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-grid .calendar-day.outside .date-number {
+  color: var(--text-3);
+}
+
+.calendar-grid .calendar-day.today .date-number {
+  background: var(--accent);
+  font-weight: 600;
+  color: #fff;
+  opacity: 1;
+}
+
+.calendar-events {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.calendar-event {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--calendar-event-height);
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  gap: 4px;
+}
+
+.calendar-event:hover {
+  background: var(--elevated);
+}
+
+.calendar-event .dot,
+.legend-item .dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5aa7f0;
+}
+
+.calendar-event.google .dot,
+.legend-item.google .dot {
+  background: #4dab9a;
+}
+
+.calendar-event.alio .dot,
+.legend-item.alio .dot {
+  background: #e8835a;
+}
+
+.calendar-event.external .dot,
+.legend-item.external .dot {
+  background: #d9a54a;
+}
+
+/* 공공기관 이름은 길어서 한 줄이면 '한국해양교통…'처럼 잘린다. 두 줄까지 보여 주고, 그래도 넘치면 '…'. */
+.calendar-event .label {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  word-break: normal; /* 앱 전체의 keep-all을 풀어, 띄어쓰기 없는 기관 이름도 글자 사이에서 줄을 바꾼다 */
+  text-wrap: balance; /* '한국토지주택공 / 사' 대신 '한국토지 / 주택공사'처럼 고르게 */
+  flex: 1;
+  font-weight: 500;
+}
+
+.calendar-more {
+  height: 22px;
+  flex: none;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12px;
+  text-align: left;
+  font-weight: 500;
+}
+
+.calendar-more:hover {
+  background: var(--hover);
+  color: var(--text-2);
+}
+
+/* 범례는 아래로 이어지는 달력 끝이 아니라 화면 아래에 붙여 늘 보이게 한다. */
+.calendar-legend {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  row-gap: 6px;
+  margin: 0 -24px -20px;
+  padding: 10px 24px 12px;
+  background: var(--bg);
+  box-shadow: 0 -1px 0 var(--border);
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}

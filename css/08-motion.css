@@ -1,0 +1,191 @@
+/* 08-motion.css — 움직임(창 열기, 화면 전환, 자리 옮김)
+   css/ 파일은 index.html에 적힌 순서(이름 순)대로 읽는다. 뒤 파일이 앞 파일을 덮어쓸 수 있으니 순서를 바꾸지 말 것. */
+
+/* ================= 움직임 ================= */
+
+/* 1. 창 열고 닫기: 살짝 커지며 나타나고, 닫힐 때도 부드럽게 사라진다. */
+
+dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(.97);
+  }
+}
+
+dialog[open]::backdrop {
+  background: rgb(0 0 0 / calc(.5 * var(--shade)));
+}
+
+@starting-style {
+  dialog[open]::backdrop {
+    background: rgba(0, 0, 0, 0);
+  }
+}
+
+/* 날짜 달력 팝업 */
+
+.date-popover:not([hidden]) {
+  animation: pop-in .16s cubic-bezier(.2, .8, .2, 1);
+  transform-origin: top left;
+}
+
+.date-popover.up:not([hidden]) {
+  transform-origin: bottom left;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(.97);
+  }
+}
+
+/* 2. 화면 전환: 새 화면이 몇 픽셀 올라오며 나타난다. */
+
+main.view-enter > :not(.peek) {
+  animation: view-enter .24s var(--ease-out);
+}
+
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* 3. 자리를 옮긴 줄·카드는 잠깐 빛난다. */
+
+.data-row.just-moved td {
+  animation: row-flash 1.1s ease-out;
+}
+
+.board-card.just-moved {
+  animation: card-flash 1.1s ease-out;
+}
+
+@keyframes row-flash {
+  0%,
+  25% {
+    background: rgba(35, 131, 226, .16);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@keyframes card-flash {
+  0%,
+  25% {
+    box-shadow: inset 0 0 0 1px rgba(90, 167, 240, .8), 0 0 0 3px rgba(35, 131, 226, .25);
+  }
+}
+
+/* 4. 카드 끌기: 집은 자리는 비어 보이고, 놓을 칸에는 들어갈 자리가 벌어진다. */
+
+.board-card:active {
+  transform: scale(.985);
+}
+
+.board-column.drop-target .board-cards::after {
+  content: "";
+  display: block;
+  height: 58px;
+  border: 1px dashed color-mix(in srgb, var(--c, #4f93ec) 70%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c, #4f93ec) 8%, transparent);
+  animation: slot-open .16s ease-out;
+}
+
+@keyframes slot-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+.drag-ghost {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  padding: 14px;
+  pointer-events: none;
+}
+
+.drag-ghost .board-card {
+  width: 220px;
+  transform: rotate(2deg);
+  background: var(--elevated);
+  box-shadow: 0 12px 28px rgb(0 0 0 / calc(.5 * var(--shade))), inset 0 0 0 1px var(--border-strong);
+}
+
+/* 5. 되돌리기 토스트: 남은 시간이 줄어드는 막대 */
+
+.toast-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: rgba(90, 167, 240, .85);
+  transform-origin: left;
+  animation: toast-timer linear forwards;
+}
+
+@keyframes toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* 6. 불러오는 중: 채워질 모양대로 은은하게 반짝이는 자리 */
+
+.skeleton-list {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.skeleton-list div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  height: 41px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.skeleton-list div:last-child {
+  border-bottom: 0;
+}
+
+.skeleton {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, rgb(var(--fg) / .06) 25%, rgb(var(--fg) / .13) 50%, rgb(var(--fg) / .06) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* 동작 줄이기를 켠 사용자에게는 움직임을 모두 끈다. */
+
+/* 기관명을 먼저 읽을 수 있도록 노트북에서는 시각을 다음 줄에 둔다. */

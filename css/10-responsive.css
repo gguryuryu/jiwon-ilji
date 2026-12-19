@@ -1,0 +1,318 @@
+/* 10-responsive.css — 좁은 달력 칩, 사이드바 숨기기, 폭별 규칙
+   css/ 파일은 index.html에 적힌 순서(이름 순)대로 읽는다. 뒤 파일이 앞 파일을 덮어쓸 수 있으니 순서를 바꾸지 말 것. */
+
+/* 날짜 칸이 좁을 때(칸 하나 약 125px 미만)만 일정 칩을 두 줄(이름 / 시각)로. 창 폭이 아니라 달력 영역의 실제 폭을 본다. */
+
+@container calendar (max-width: 880px) {
+  .calendar-grid { --calendar-event-height: 34px; --calendar-event-room: 48px; }
+  .calendar-event {
+    display: grid;
+    grid-template-columns: 5px minmax(0, 1fr);
+    grid-template-rows: minmax(17px, auto) 13px;
+    column-gap: 4px;
+    row-gap: 0;
+    padding: 2px 4px;
+    line-height: 1;
+  }
+  .calendar-event .dot { width: 5px; height: 5px; grid-row: 1; }
+  .calendar-event .label { grid-column: 2; grid-row: 1; line-height: 1.2; }
+  .calendar-event .event-time { grid-column: 2; grid-row: 2; font-size: 11px; color: var(--text-2); }
+  .calendar-event:not(:has(.event-time)) .label { grid-row: 1 / 3; }
+  .calendar-event:not(:has(.event-time)) .dot { grid-row: 1 / 3; }
+  /* 종류 글자가 있으면 이름은 윗줄 전체, 아랫줄에 종류 · 시각 */
+  .calendar-event:has(.event-kind) { grid-template-columns: 5px auto minmax(0, 1fr); }
+  .calendar-event:has(.event-kind) .label { grid-column: 2 / 4; grid-row: 1; }
+  .calendar-event:has(.event-kind) .dot { grid-row: 1; }
+  .calendar-event .event-kind { grid-column: 2; grid-row: 2; font-size: 11px; }
+  .calendar-event:has(.event-kind) .event-time { grid-column: 3; padding-left: 4px; }
+}
+
+@media (max-width: 1100px) {
+  main {
+    padding-left: 36px;
+    padding-right: 36px;
+  }
+  .data-table .c-emp,
+  .data-table .c-link,
+  .experience-table .c-desc {
+    display: none;
+  }
+  .data-table {
+    min-width: 600px;
+  }
+  .posting-table th:nth-child(1) {
+    width: 25% !important;
+  }
+  .posting-table th:nth-child(2) {
+    width: 15% !important;
+  }
+  .posting-table th:nth-child(3) {
+    width: 18% !important;
+  }
+  .posting-table th:nth-child(5) {
+    width: 29% !important;
+  }
+  .posting-table th:nth-child(7) {
+    width: 13% !important;
+  }
+}
+
+@media (max-width: 900px) {
+  /* 좁은 창에서 달력 제목 줄이 두 줄이 되지 않게: 안내 문구는 숨기고 버튼은 아이콘만 */
+  .calendar-toolbar .source-note,
+  .calendar-toolbar .btn-label {
+    display: none;
+  }
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    z-index: 10;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    height: auto;
+    padding: 8px 12px;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    padding: 0 10px 0 4px;
+  }
+  .primary-nav {
+    flex-direction: row;
+  }
+  .primary-nav button {
+    width: auto;
+  }
+  .sidebar-foot {
+    flex-direction: row;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+  }
+  .side-action {
+    width: auto;
+  }
+  .update-state { max-width: 200px; flex: none; }
+  #save-state {
+    display: none;
+  }
+  main {
+    padding: 36px 20px 80px;
+  }
+  main.detail-page {
+    padding-top: 12px;
+  }
+  main.calendar-page {
+    padding: 20px 16px 24px;
+  }
+  .calendar-grid { height: calc(100dvh - 280px); }
+  .calendar-legend {
+    margin: 0 -16px -24px;
+    padding: 10px 16px 12px;
+  }
+  .calendar-head {
+    margin: -20px -16px 0;
+    padding: 20px 16px 0;
+  }
+  .page-topbar {
+    margin-bottom: 28px;
+  }
+  .title-input {
+    font-size: 32px;
+  }
+  .prop {
+    grid-template-columns: 124px minmax(0, 1fr);
+  }
+  button.brand {
+    width: auto;
+    margin: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .data-table .c-essay,
+  .experience-table .c-type,
+  .experience-table .c-period {
+    display: none;
+  }
+  .data-table {
+    min-width: 0;
+  }
+  .page-header {
+    display: block;
+  }
+  .board {
+    grid-auto-columns: minmax(78vw, 1fr);
+  }
+  .peek {
+    width: 100%;
+    border-left: 0;
+  }
+  /* 좁은 창에서는 세 칸을 세로로 쌓지 않고 옆으로 밀어서 넘겨 본다. */
+  .goal-board {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(240px, 80%);
+    grid-auto-flow: column;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .goal-col {
+    scroll-snap-align: start;
+  }
+  .peek-scroll {
+    padding: 12px 20px 96px;
+  }
+  .pipeline-rate {
+    flex-basis: 100%;
+    margin-left: 9px;
+  }
+}
+
+@media (max-width: 600px) {
+  .brand span:last-child,
+  .side-action span {
+    display: none;
+  }
+  .primary-nav button {
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .page-title {
+    font-size: 30px;
+  }
+  .view-bar {
+    flex-wrap: wrap;
+  }
+  .view-actions {
+    width: 100%;
+  }
+  .search-box {
+    flex: 1;
+    width: auto;
+    background: var(--hover);
+  }
+  .prop {
+    grid-template-columns: 1fr;
+  }
+  .prop-label {
+    height: 26px;
+    padding-top: 6px;
+  }
+  .prop-inline {
+    flex-wrap: wrap;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-dialog,
+  .event-dialog {
+    padding: 18px;
+  }
+  .question {
+    padding: 12px 12px 10px;
+  }
+  .question-head {
+    flex-wrap: wrap;
+  }
+  .question-delete {
+    opacity: 1;
+  }
+  .char-count {
+    flex-wrap: wrap;
+  }
+}
+
+@media (hover: none) {
+  .essay-add,
+  .task-delete,
+  .question-delete {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::backdrop {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Sidebar visibility: the same control remains available when navigation is hidden. */
+.sidebar-toggle {
+  position: fixed;
+  z-index: 15;
+  top: 15px;
+  left: 170px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--sidebar);
+  color: var(--text-3);
+}
+.sidebar-toggle:hover { background: var(--active); color: var(--text); }
+.sidebar button.brand { padding-right: 38px; }
+.sidebar-collapsed .app-shell { grid-template-columns: 44px minmax(0, 1fr); }
+.sidebar-collapsed main { grid-column: 2; }
+.sidebar-collapsed .sidebar-toggle-arrow { transform: rotate(180deg); transform-origin: 15px 12px; }
+.sidebar-collapsed .peek { width: min(660px, calc(100vw - 44px - 80px)); }
+/* 숨긴 사이드바: 화면 왼쪽 밖에 두었다가, 떠오를 때 본문을 밀지 않고 위에 겹쳐 밀어 넣는다.
+   버튼도 사이드바와 함께 들어오고 나가서, 숨긴 동안에는 화면에 아무것도 남지 않는다. */
+.sidebar-collapsed .sidebar {
+  position: fixed;
+  z-index: 14;
+  left: 0;
+  top: 0;
+  width: 208px;
+  transform: translateX(-100%);
+  visibility: hidden;
+  box-shadow: none;
+}
+.sidebar-collapsed .sidebar-toggle {
+  transform: translateX(-208px);
+  opacity: 0;
+}
+.sidebar-collapsed .sidebar-toggle:focus-visible { transform: none; left: 8px; opacity: 1; }
+.sidebar-floating .sidebar {
+  transform: none;
+  visibility: visible;
+  border-right-color: var(--border-strong);
+  box-shadow: 12px 0 32px rgb(0 0 0 / calc(.45 * var(--shade)));
+}
+.sidebar-floating .sidebar-toggle { transform: none; opacity: 1; }
+.sidebar-ready .sidebar,
+.sidebar-ready .sidebar-toggle {
+  transition: transform .22s var(--ease-out), opacity .22s var(--ease-out), box-shadow .22s var(--ease-out), visibility 0s .22s;
+}
+.sidebar-ready.sidebar-floating .sidebar,
+.sidebar-ready.sidebar-floating .sidebar-toggle {
+  transition: transform .22s var(--ease-out), opacity .22s var(--ease-out), box-shadow .22s var(--ease-out), visibility 0s;
+}
+@media (max-width: 900px) {
+  .sidebar { padding-right: 48px; }
+  .sidebar button.brand { padding-right: 10px; }
+  /* 위쪽 메뉴 막대가 옆으로 넘어가면 글자가 버튼 밑으로 흐려지며 들어가, 잘린 것이 아니라 더 있다는 게 보이게 한다. */
+  .sidebar-toggle { left: auto; right: 10px; top: 10px; box-shadow: 0 0 0 10px var(--sidebar); }
+  .sidebar-toggle::before { content: ''; position: absolute; top: -10px; right: calc(100% + 10px); bottom: -10px; width: 32px; background: linear-gradient(to right, transparent, var(--sidebar)); pointer-events: none; }
+  .sidebar-collapsed .sidebar-toggle { right: auto; left: 8px; box-shadow: none; background: var(--bg); transform: none; opacity: 1; }
+  .sidebar-collapsed .sidebar-toggle::before { content: none; }
+  .sidebar-collapsed .sidebar { display: none; }
+}
+
+/* 화면 밝기를 바꾸는 순간에는 전환 효과를 꺼서 한 번에 바뀌게 한다. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}

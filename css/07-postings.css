@@ -1,0 +1,1190 @@
+/* 07-postings.css — 개인 일정, 진행 단계 요약, 보드, 날짜 칸, 작은 달력, 표·달력 세부
+   css/ 파일은 index.html에 적힌 순서(이름 순)대로 읽는다. 뒤 파일이 앞 파일을 덮어쓸 수 있으니 순서를 바꾸지 말 것. */
+
+/* ---------- 좁은 화면 ---------- */
+
+/* ---------- 개인 일정 · 공고 메모 ---------- */
+
+.calendar-event.personal {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-3);
+}
+
+.calendar-event.personal:hover {
+  background: var(--hover);
+  color: var(--text-2);
+}
+
+.calendar-event.personal .dot,
+.legend-item.personal .dot {
+  background: #6b6b6b;
+}
+
+.legend-toggle {
+  margin-left: -8px;
+  padding: 0 6px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--text-3);
+}
+
+.legend-toggle:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.note-section {
+  margin-bottom: 32px;
+}
+
+.note-input {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  padding: 0;
+  overflow: hidden;
+  resize: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.note-input:focus {
+  color: var(--text);
+}
+
+.note-input::placeholder {
+  color: var(--text-3);
+}
+
+.duplicate-note {
+  color: var(--warning);
+}
+
+.inline-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prop-hint {
+  flex: none;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+button.prop-hint {
+  color: var(--warning);
+}
+
+button.prop-hint:hover {
+  background: var(--hover);
+}
+
+button.brand {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+button.brand:hover {
+  background: var(--hover);
+}
+
+.breadcrumb .history-back {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  margin-right: 2px;
+}
+
+.breadcrumb .history-back .icon {
+  width: 17px;
+  height: 17px;
+}
+
+/* ---------- 사이드바 개수 ---------- */
+
+.nav-count {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 진행 단계 요약 ---------- */
+
+.pipeline {
+  flex-basis: 100%;
+  order: 3;
+}
+
+.pipeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 2px;
+  margin-left: -9px;
+}
+
+.pipeline-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  transition: background-color .15s, color .15s, box-shadow .15s;
+}
+
+.pipeline-item strong {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pipeline-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.pipeline-item.zero,
+.pipeline-item.zero strong {
+  color: var(--text-3);
+}
+
+.pipeline-item.active {
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent);
+  color: var(--text);
+}
+
+.pipeline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.pipeline-item.zero .pipeline-dot {
+  opacity: .45;
+}
+
+.pipeline-rate {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.pipeline-rate strong {
+  margin-left: 4px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* ---------- 보드 보기 ---------- */
+
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 10px;
+  padding: 16px 0 8px;
+  overflow-x: auto;
+  grid-auto-columns: minmax(168px, 1fr);
+}
+
+.board-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c, rgb(var(--fg))) 4%, transparent);
+  transition: background-color .15s, box-shadow .15s;
+}
+
+.board-column.drop-target {
+  background: color-mix(in srgb, var(--c, #4f93ec) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, #4f93ec) 45%, transparent);
+}
+
+.board-column.flash {
+  animation: column-flash 1s ease-out;
+}
+
+@keyframes column-flash {
+  0%,
+  30% {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent);
+    background: color-mix(in srgb, var(--c) 12%, transparent);
+  }
+}
+
+.board-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 4px;
+}
+
+.board-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 60px;
+}
+
+.board-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / calc(.25 * var(--shade)));
+  cursor: pointer;
+  transition: background-color .12s, transform .12s, box-shadow .12s;
+}
+
+.board-card:hover {
+  background: var(--elevated);
+}
+
+.board-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.board-card.dragging {
+  opacity: .35;
+  transform: scale(.97);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.card-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-role {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-meta .icon {
+  width: 13px;
+  height: 13px;
+  color: var(--text-3);
+}
+
+.card-meta .faint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.card-foot .tag-select {
+  max-width: 100%;
+}
+
+.card-essay {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.card-essay .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- 날짜 칸 ---------- */
+
+.date-field {
+  position: relative;
+  flex: none;
+}
+
+.date-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-display:hover,
+.date-display[aria-expanded=true] {
+  background: var(--hover);
+}
+
+.date-display.empty {
+  color: var(--text-3);
+}
+
+.date-time {
+  color: var(--text-2);
+}
+
+.date-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: 0 16px 40px rgb(0 0 0 / calc(.5 * var(--shade)));
+  width: 272px;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+}
+
+.date-popover label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.popover-input {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: rgb(var(--fg) / .035);
+  color: var(--text);
+  font-size: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.popover-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(35, 131, 226, .16);
+}
+
+.popover-input::-webkit-calendar-picker-indicator {
+  filter: invert(.55);
+  cursor: pointer;
+}
+
+.popover-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+
+.prop-inline .next-label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 다음 일정 이름 칸을 누르면 펼쳐지는 목록(label-pick.js) */
+.label-pick-host {
+  position: relative;
+}
+
+.label-pick {
+  position: absolute;
+  z-index: 40;
+  display: grid;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--elevated);
+  box-shadow: 0 12px 32px rgb(0 0 0 / calc(.45 * var(--shade)));
+}
+
+.label-pick-item {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.label-pick-item:hover,
+.label-pick-item.active {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* ---------- 좁은 화면: 덜 중요한 열부터 숨긴다 ---------- */
+
+/* ---------- 작은 달력 ---------- */
+
+.mini-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.mini-cal-head strong {
+  flex: 1;
+  padding-left: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mini-cal-head .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.mini-cal-head .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.mini-today {
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.mini-today:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.mini-cal-grid {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.mini-weekday {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.mini-weekday:first-child {
+  color: var(--sunday);
+}
+
+.mini-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.mini-day:hover {
+  background: var(--hover);
+}
+
+.mini-day.outside {
+  color: var(--text-3);
+}
+
+.mini-day.today {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.mini-day.busy::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #5aa7f0;
+}
+
+.mini-day.selected {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.mini-day.selected::after {
+  background: #fff;
+}
+
+.time-row {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.time-row label {
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.time-chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.time-chip {
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.time-chip:hover {
+  background: var(--active);
+  color: var(--text);
+}
+
+.time-chip.selected {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* 달력 창: 입력칸의 기본 최소 너비가 창을 밀어내지 않도록 모든 칸을 창 너비에 맞춘다. */
+
+.date-popover > * {
+  min-width: 0;
+}
+
+.time-row label > span {
+  white-space: nowrap;
+}
+
+/* ---------- 지원 현황 표: 그룹과 행 구분 ---------- */
+
+.data-table tr.data-row td {
+  height: 40px;
+}
+
+.data-table .group-gap td {
+  height: 14px;
+  padding: 0;
+  border: 0;
+}
+
+.data-table .group-row + tr.data-row td {
+  border-top: 0;
+}
+
+.group-toggle .tag {
+  height: 24px;
+  padding: 0 9px 0 20px;
+  font-weight: 600;
+}
+
+/* 종료된 지원은 한 단계 흐리게 */
+
+.data-table tr.is-done td {
+  color: var(--text-2);
+}
+
+.data-table tr.is-done .row-title,
+.data-table tr.is-done .cell-edit,
+.data-table tr.is-done .plain-select {
+  color: var(--text-2);
+}
+
+.data-table tr.is-done .tag-select {
+  opacity: .75;
+}
+
+/* 날짜 종류 배지 */
+
+.date-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.date-kind {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--text-2);
+  font-size: 12px;
+  vertical-align: 1px;
+}
+
+.date-kind.next {
+  border-color: color-mix(in srgb, var(--c-purple) 50%, transparent);
+  background: color-mix(in srgb, var(--c-purple) 20%, transparent);
+  color: color-mix(in srgb, var(--c-purple) var(--tag-mix), var(--tag-ink));
+}
+
+.data-table thead th {
+  border-bottom-color: var(--border-strong);
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* ---------- 다듬기: 제목 설명, 저장 표시, 토스트, 보드, 새 공고 창 날짜 ---------- */
+
+.page-header .page-description {
+  flex-basis: 100%;
+  order: 2;
+  margin-top: -6px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topbar-save {
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.topbar-save.busy {
+  color: var(--text-2);
+}
+
+.save-state.error,
+.topbar-save.error {
+  color: var(--danger);
+}
+
+#toast.actionable {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 8px 8px 16px;
+  pointer-events: auto;
+  position: fixed;
+  overflow: hidden;
+}
+
+.toast-action {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(var(--fg) / .1);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toast-action:hover {
+  background: rgb(var(--fg) / .18);
+}
+
+.board-empty {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.board-column.drop-target .board-empty {
+  border-color: rgba(35, 131, 226, .6);
+  color: var(--text-2);
+  display: none;
+}
+
+.card-meta .date-kind {
+  margin-left: 0;
+}
+
+.search-box kbd {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.search-box:focus-within kbd {
+  display: none;
+}
+
+.field-block {
+  display: grid;
+  gap: 6px;
+}
+
+/* 자격 창의 연·월 고르기 */
+
+.month-field {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.month-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.field-label {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.dialog-date .date-field {
+  display: block;
+}
+
+.dialog-date .date-display {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: rgb(var(--fg) / .035);
+}
+
+.dialog-date .date-display:hover {
+  background: var(--hover);
+}
+
+.date-popover.up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.form-dialog:has(.date-popover:not([hidden])) {
+  overflow: visible;
+}
+
+/* ---------- 자잘한 정렬·잘림 수정 ---------- */
+
+/* 긴 값은 칸 끝에서 뚝 끊기지 않고 '…'로 줄인다. */
+
+.prop-input,
+.popover-input,
+.form-grid input,
+.url-controls input {
+  text-overflow: ellipsis;
+}
+
+/* 한글은 단어 중간에서 줄을 바꾸지 않는다. 띄어쓰기 없는 긴 주소 같은 값만 필요할 때 끊는다. */
+
+/* ---------- 표 세부 ---------- */
+
+/* 회사가 주인공, 직무는 한 단계 낮춘다. */
+
+.role-cell .cell-edit {
+  color: var(--text-2);
+}
+
+.data-row:hover .role-cell .cell-edit {
+  color: var(--text);
+}
+
+/* 날짜 폭을 고정해 배지가 세로로 줄을 맞춘다. */
+
+.schedule {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  max-width: 100%;
+}
+
+.schedule .date-kind {
+  margin-left: 0;
+  justify-self: start;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date-dday {
+  min-width: 2.6em;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-dday.soon {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* 카드는 줄을 맞출 이웃이 없어 고정 폭을 풀고, 빈 칸은 숨긴다. */
+.card-meta .date-dday {
+  min-width: 0;
+}
+
+.card-meta .date-dday:empty {
+  display: none;
+}
+
+.schedule.past .date-main {
+  color: var(--text-3);
+}
+
+.schedule.past .date-kind {
+  opacity: .6;
+}
+
+.card-meta .schedule {
+  grid-template-columns: auto auto;
+}
+
+.row-link {
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  color: var(--text-3);
+}
+
+.data-row:hover .row-link {
+  color: var(--text-2);
+}
+
+.row-link .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.essay-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.essay-progress:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.progress-track {
+  position: relative;
+  width: 34px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--active);
+}
+
+.progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: #5aa7f0;
+}
+
+.essay-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 13px;
+  opacity: 1;
+  transition: color .12s;
+}
+
+.essay-add .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.data-row:hover .essay-add,
+.essay-add:focus-visible {
+  opacity: 1;
+}
+
+.essay-add:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* ---------- 달력 세부 ---------- */
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 700px;
+}
+
+.calendar-weekdays span {
+  padding: 0 8px 8px;
+  color: var(--text-3);
+  font-size: 12px;
+  text-align: right;
+}
+
+.calendar-weekdays .sunday,
+.calendar-day.sunday .date-number {
+  color: var(--sunday);
+}
+
+.calendar-weekdays .saturday,
+.calendar-day.saturday .date-number {
+  color: var(--saturday);
+}
+
+.calendar-day .date-line {
+  justify-content: flex-end;
+  min-height: 26px;
+  flex-direction: row;
+}
+
+/* 지난 날은 흐리게(가리키면 다시 또렷하게), 오늘 칸은 은은하게 표시 */
+
+.calendar-day.past .calendar-events {
+  opacity: .5;
+  transition: opacity .12s;
+}
+
+.calendar-day.past .calendar-events:hover,
+.calendar-day.past .calendar-events:focus-within {
+  opacity: .9;
+}
+
+.calendar-day.past:not(.outside) .date-number {
+  opacity: .5;
+}
+
+.calendar-day.today {
+  background: rgb(var(--fg) / .035);
+}
+
+/* 일정 칩: 회사 이름이 먼저, 시각은 오른쪽에 작게. 점 색으로 종류를 나눈다. */
+
+.event-time {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-event.deadline .dot,
+.legend-item.deadline .dot {
+  background: #5aa7f0;
+}
+
+.calendar-event.next .dot,
+.legend-item.next .dot {
+  background: #b48ce6;
+}
+
+.calendar-event.next {
+  background: color-mix(in srgb, var(--c-purple) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-purple) 35%, transparent);
+}
+
+.calendar-event.personal .label {
+  font-weight: 400;
+}
+
+/* 아직 지원 현황에 담지 않은 공고(구글 캘린더·잡알리오·파일)는 배경 없이 흐린 글자로, 내 공고는 채운 칩으로 나눈다.
+   점 색은 출처 색 그대로 두어, 회색 점의 개인 일정과 구분된다. */
+
+.calendar-event:is(.google, .alio, .external) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-3);
+}
+
+.calendar-event:is(.google, .alio, .external):hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.calendar-event:is(.google, .alio, .external) .label {
+  font-weight: 400;
+}
+
+/* 하루 전체 일정 목록 */
+
+#event-actions:has(.day-event) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  margin-top: 14px;
+}
+
+.day-event {
+  display: grid;
+  grid-template-columns: 44px 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.day-event:hover {
+  background: var(--hover);
+}
+
+.day-event .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5aa7f0;
+}
+
+.day-event.next .dot {
+  background: #b48ce6;
+}
+
+.day-event.google .dot {
+  background: #4dab9a;
+}
+
+.day-event.alio .dot {
+  background: #e8835a;
+}
+
+.day-event.personal .dot {
+  background: #6b6b6b;
+}
+
+.day-event.external .dot {
+  background: #d9a54a;
+}
+
+.day-event-time {
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-event-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-event-kind {
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 배지가 칸보다 길면 잘리지 않고 '…'로 줄인다. */
