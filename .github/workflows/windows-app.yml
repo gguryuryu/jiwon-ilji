@@ -31,6 +31,12 @@ jobs:
         run: |
           $env:JOB_TRACKER_DATA_PATH = Join-Path $env:RUNNER_TEMP 'data\job-search.json'
           $result = Join-Path $env:RUNNER_TEMP 'smoke.json'
+          # 다른 폴더에서 켜 둔 '예전 서버'를 먼저 띄워 둔다. 앱은 이를 알아보고 끈 뒤 자기 폴더의 서버를 켜야 한다.
+          $old = Join-Path $env:RUNNER_TEMP 'old-app'
+          New-Item -ItemType Directory -Force $old | Out-Null
+          Copy-Item server.mjs $old; Copy-Item -Recurse lib $old
+          $oldServer = Start-Process -FilePath node -ArgumentList 'server.mjs' -WorkingDirectory $old -PassThru -WindowStyle Hidden
+          for ($i = 0; $i -lt 50; $i++) { try { Invoke-WebRequest http://127.0.0.1:4192/api/data -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Milliseconds 200 } }
           $app = Start-Process -FilePath (Resolve-Path 'windows/build/jiwon-ilji.exe') -ArgumentList "--smoke=$result" -PassThru
           if (-not $app.WaitForExit(120000)) { $app.Kill(); throw '창이 2분 안에 끝나지 않았습니다' }
           Get-Content (Join-Path $env:LOCALAPPDATA 'jiwon-ilji\server.log') -ErrorAction SilentlyContinue | Select-Object -Last 20
@@ -42,6 +48,8 @@ jobs:
           if ($smoke.nav -lt 5) { throw "메뉴가 다 보이지 않습니다: $($smoke.nav)" }
           if (-not $smoke.windowTitle.Contains('지원일지')) { throw "창 제목이 다릅니다: $($smoke.windowTitle)" }
           if (-not $smoke.bridge) { throw '화면이 전용 창 통로(chrome.webview)를 찾지 못했습니다' }
+          if (-not $oldServer.HasExited) { $oldServer.Kill(); throw '다른 폴더의 예전 서버를 끄지 않았습니다' }
+          Write-Host '다른 폴더의 예전 서버를 끄고 새로 켰습니다'
           Start-Sleep -Seconds 3
           $stillUp = $true
           try { Invoke-WebRequest http://127.0.0.1:4192/api/data -UseBasicParsing -TimeoutSec 3 | Out-Null } catch { $stillUp = $false }

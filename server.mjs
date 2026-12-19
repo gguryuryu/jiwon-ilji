@@ -4,7 +4,7 @@ import { basename, dirname, join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lookup } from 'node:dns/promises';
 import { execFile, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { privateAddress, decode, meta, jobPosting, decodedHtml, normalizedDate, normalizedTime, normalizedEmployment, cleanOrganization, pageTitleParts, roleFromTitle, jobAlioFields, textDeadline, pageText, parseEventFields } from './lib/parse.mjs';
 import { createUpdater } from './lib/update.mjs';
 import { AlioError, fetchAlioPostings } from './lib/alio.mjs';
@@ -530,6 +530,24 @@ async function presence(request, response, kind) {
   return sendJson(response, 200, { ok: true });
 }
 
+// ---------- 이 서버가 지금 폴더의 코드와 같은지(맥·윈도우 앱이 확인) ----------
+// 서버는 켤 때 읽은 코드로 계속 돈다. 업데이트로 server.mjs나 lib/가 바뀌었는데 예전 서버가 남아 있으면
+// 새 화면이 요청하는 파일을 내주지 못해 화면이 깨진다. 앱은 열 때 이 값을 보고 예전 서버면 끄고 새로 켠다.
+async function codeFingerprint() {
+  const hash = createHash('sha256');
+  const libFiles = (await readdir(join(root, 'lib')).catch(() => [])).filter(name => name.endsWith('.mjs')).sort();
+  for (const path of ['server.mjs', ...libFiles.map(name => `lib/${name}`)]) {
+    hash.update(path).update('\0').update(await readFile(join(root, ...path.split('/'))).catch(() => Buffer.alloc(0))).update('\0');
+  }
+  return hash.digest('hex');
+}
+const startedCode = codeFingerprint();
+
+async function serverInfo() {
+  const [started, current] = await Promise.all([startedCode, codeFingerprint()]);
+  return { pid: process.pid, root, stale: started !== current };
+}
+
 const server = http.createServer(async (request, response) => {
   try {
     if (!await allowedHost(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
@@ -543,6 +561,7 @@ const server = http.createServer(async (request, response) => {
       catch (error) { return sendJson(response, error.status || 500, { error: error.status ? error.message : '업데이트하지 못했어요. 잠시 후 다시 눌러 주세요.' }); }
       finally { updateTask = null; }
     }
+    if (url.pathname === '/api/server' && request.method === 'GET' && !fromPhone(request)) return sendJson(response, 200, await serverInfo());
     if (url.pathname === '/api/files' || url.pathname.startsWith('/api/files/')) return handleFiles(request, response, url);
     if (url.pathname === '/api/data' && request.method === 'GET') return sendJson(response, 200, await loadData());
     // 폰에서 열기 설정은 이 컴퓨터의 앱 화면에서만 바꾼다.

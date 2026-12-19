@@ -112,6 +112,12 @@ namespace JiwonIlji
             web.CoreWebView2.NavigateToString(LoadingHtml);
 
             // 이미 켜져 있으면(다른 방법으로 켠 서버) 그대로 쓰고, 끌 때도 건드리지 않는다.
+            // 다만 그 서버가 예전 코드이거나 다른 폴더의 서버면 화면이 깨지므로, 끄고 이 폴더의 서버를 새로 켠다.
+            if (await IsUpAsync())
+            {
+                int? oldPid = await CurrentServerPidAsync();
+                if (oldPid != 0) await StopOldServerAsync(oldPid);
+            }
             if (!await IsUpAsync())
             {
                 string node = FindNode();
@@ -257,6 +263,64 @@ namespace JiwonIlji
                 using (var result = (HttpWebResponse)await response) return result.StatusCode == HttpStatusCode.OK;
             }
             catch { return false; }
+        }
+
+        // 떠 있는 서버가 이 폴더의 지금 코드로 돌고 있으면 0, 아니면 끌 서버의 pid(모르면 null)를 돌려준다.
+        // 이 확인 창구(/api/server)가 없는 서버는 예전 버전이다.
+        static async Task<int?> CurrentServerPidAsync()
+        {
+            try
+            {
+                var request = WebRequest.CreateHttp(AppUrl + "/api/server");
+                request.Proxy = null;
+                var response = request.GetResponseAsync();
+                if (await Task.WhenAny(response, Task.Delay(2000)) != response) return null;
+                using (var result = (HttpWebResponse)await response)
+                using (var reader = new StreamReader(result.GetResponseStream(), Encoding.UTF8))
+                {
+                    var info = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(reader.ReadToEnd());
+                    int? pid = info.ContainsKey("pid") ? Convert.ToInt32(info["pid"]) : (int?)null;
+                    bool stale = !(info.ContainsKey("stale") && info["stale"] is bool && !(bool)info["stale"]);
+                    string root = info.ContainsKey("root") ? info["root"] as string ?? "" : "";
+                    bool samePlace = string.Equals(Path.GetFullPath(root).TrimEnd('\\'), Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+                    return stale || !samePlace ? pid : 0;
+                }
+            }
+            catch { return null; }
+        }
+
+        // 예전 서버를 끈다(저장은 파일을 통째로 바꿔 끼우는 방식이라 도중에 꺼도 기록이 깨지지 않는다).
+        static async Task StopOldServerAsync(int? pid)
+        {
+            if (pid == null) pid = ListeningPid();
+            if (pid == null || pid.Value <= 0 || pid.Value == Process.GetCurrentProcess().Id) return;
+            try { Process.GetProcessById(pid.Value).Kill(); } catch { return; }
+            for (int i = 0; i < 25; i++)
+            {
+                await Task.Delay(200);
+                if (!await IsUpAsync()) return;
+            }
+        }
+
+        // 포트를 듣고 있는 프로그램의 pid(netstat -ano)
+        static int? ListeningPid()
+        {
+            try
+            {
+                var info = new ProcessStartInfo("netstat", "-ano -p TCP") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+                using (var netstat = Process.Start(info))
+                {
+                    string text = netstat.StandardOutput.ReadToEnd();
+                    netstat.WaitForExit(5000);
+                    foreach (var line in text.Split('\n'))
+                    {
+                        var parts = line.Split(new[] { ' ', '\t', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (parts.Length >= 5 && parts[1].EndsWith(":" + Port) && parts[3] == "LISTENING" && int.TryParse(parts[4], out int pid)) return pid;
+                    }
+                }
+            }
+            catch { /* netstat이 없으면 끄지 못한다 */ }
+            return null;
         }
 
         static string FindNode()
