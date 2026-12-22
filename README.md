@@ -296,7 +296,7 @@ css/                스타일. 화면별 파일(01-theme-layout … 14-recent)�
                     새 규칙은 맞는 화면 파일 끝에, 폭별 규칙(@media)은 13-narrow-phone.css에 넓은 화면 → 좁은 화면 순서로 둔다
 js/main.js          시작점: 공통 이벤트 연결, 데이터 불러오기
 js/state.js         데이터와 현재 화면(다른 파일은 setData, setRoute로만 바꾼다)
-js/store.js         저장·재시도·다른 창과 맞추기, merge.js는 충돌 때 변경 합치기
+js/store.js         저장·재시도·다른 창과 맞추기, merge.js는 충돌 때 변경 합치기, relogin.js는 폰 로그인이 풀렸을 때 이어서 저장
 js/router.js        주소(#/…)와 화면 이동, 뒤로 가기
 js/goals.js         지원 현황 위의 목표 · 해 온 것 보드, 목표 창, 자격 창
 js/postings.js      지원 현황(표·보드·단계 요약), posting-detail.js 상세, interview.js 면접 후기, peek.js 사이드 피크, date-field.js 날짜 칸, label-pick.js 다음 일정 이름 목록

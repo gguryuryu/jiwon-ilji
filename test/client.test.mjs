@@ -283,3 +283,16 @@ test('진행 단계: 요약·보드·표가 같은 6단계를 쓰고, 마감 지
   assert.equal(postingStage({ status: '최종 합격' }, today), 'passed', '합격은 종료와 따로');
   assert.equal(postingStage({ status: '지원 포기' }, today), 'closed');
 });
+
+test('자소서 진행: 글자 수 제한을 넘긴 문항이 있으면 다 씀이라고 하지 않는다', async () => {
+  const { essayProgress, essayProgressLabel, weekAgenda } = await import('../js/model.js');
+  const label = questions => essayProgressLabel(essayProgress(questions));
+  assert.equal(label([]), '자소서 쓰기');
+  assert.equal(label(undefined), '자소서 쓰기');
+  assert.equal(label([{ answer: '가나다', limit: 3 }, { answer: '제한 없음', limit: null }]), '자소서 다 씀 2/2', '제한과 같으면 넘긴 것이 아니다');
+  assert.equal(label([{ answer: '가 나', limit: 2 }]), '자소서 1개 글자 수 초과', '공백도 센다');
+  assert.equal(label([{ answer: '가나다', limit: 2 }, { answer: ' ', limit: 100 }]), '자소서 1/2 · 1개 초과');
+  assert.equal(label([{ answer: '가', limit: 0 }, { answer: '' }]), '자소서 1/2', '0은 제한 없음');
+  const [entry] = weekAgenda([{ id: 'a', organization: 'A', status: '관심', deadline: '2026-12-17', questions: [{ answer: '가나다', limit: 2 }] }], '2026-12-17');
+  assert.deepEqual([entry.answered, entry.total, entry.over], [1, 1, 1]);
+});

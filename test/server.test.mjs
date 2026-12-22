@@ -3,13 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { appendFile, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { appendFile, chmod, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const port = 4900 + Math.floor(Math.random() * 90);
+// 다른 테스트는 port + 100부터 쓴다. 맥의 AirPlay가 늘 쓰는 5000번(4900 + 100)이 걸리지 않게 4901부터 고른다.
+const port = 4901 + Math.floor(Math.random() * 89);
 
 function request(path, { method = 'GET', body = null, host = `127.0.0.1:${port}`, headers = {}, to = port } = {}) {
   return new Promise((resolve, reject) => {
@@ -352,4 +353,24 @@ test('서버 정보: 앱이 예전 서버를 알아보도록 pid·폴더와, 켠
   assert.equal((await info()).stale, true, '켠 뒤 lib/ 코드가 바뀌면 예전 서버로 알린다');
   const phone = await request('/api/server', { to: at, host: 'my-mac.tail1234.ts.net' });
   assert.notEqual(phone.status, 200, '폰에서는 볼 수 없다');
+});
+
+// 윈도우는 폴더 권한으로 삭제를 막을 수 없고, root는 권한을 무시하므로 건너뛴다.
+test('첨부 파일을 지우지 못해도 서버는 꺼지지 않고 이유를 알린다', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'jiwon-ilji-'));
+  const at = port + 107;
+  const server = startServer(dataDir, { at });
+  const app = { 'x-jiwon-ilji': '1' };
+  await waitForServer(at);
+  const { id } = JSON.parse((await request('/api/files?name=a.txt', { method: 'POST', body: Buffer.from('hi'), headers: app, to: at })).text);
+  const folder = join(dataDir, 'files', id);
+  t.after(async () => { server.child.kill(); await server.exited; await chmod(folder, 0o700).catch(() => {}); await rm(dataDir, { recursive: true, force: true }); });
+  await chmod(folder, 0o500);
+  const failed = await request(`/api/files/${id}`, { method: 'DELETE', headers: app, to: at });
+  assert.equal(failed.status, 409);
+  assert.match(JSON.parse(failed.text).error, /닫고 다시/);
+  assert.equal((await request('/api/data', { to: at })).status, 200, '서버가 계속 돈다');
+  await chmod(folder, 0o700);
+  assert.equal((await request(`/api/files/${id}`, { method: 'DELETE', headers: app, to: at })).status, 200, '다시 지우면 지워진다');
+  assert.equal((await request(`/api/files/${id}`, { method: 'DELETE', headers: app, to: at })).status, 404);
 });

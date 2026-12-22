@@ -1,7 +1,7 @@
 // 지원 현황: 표·보드·요약
 import { pendingCalendarPostings } from './calendar.js';
 import { $, main } from './dom.js';
-import { agendaDays, documentPassRate, closedPrepStage, employmentOptions, essayToQuestions, groupFor, nextRelevant, postingStage, postingStages, statusOptions, statusTag, weekAgenda } from './model.js';
+import { agendaDays, documentPassRate, closedPrepStage, employmentOptions, essayProgress, essayProgressLabel, essayToQuestions, groupFor, nextRelevant, postingStage, postingStages, statusOptions, statusTag, weekAgenda } from './model.js';
 import { goalStripHtml } from './goals.js';
 import { data, selectedId, view } from './state.js';
 import { persist } from './store.js';
@@ -44,11 +44,11 @@ function postingRow(item) {
   const id = escapeHtml(item.id);
   const name = escapeHtml(item.organization);
   const questions = item.questions || [];
-  const answered = questions.filter(question => question.answer?.trim()).length;
+  const { answered, over } = essayProgress(questions);
   const employment = item.employmentType && !employmentOptions.includes(item.employmentType) ? [...employmentOptions, item.employmentType] : employmentOptions;
   const done = groupFor(item) === 'done';
   // 끝난 공고에는 '+ 작성'을 두지 않는다. 쓴 문항이 있으면 진행 정도만 보여 준다.
-  const essay = questions.length ? `<button type="button" class="essay-progress" data-action="open-essay" data-id="${id}" aria-label="${name} 자소서 ${answered}/${questions.length} 문항"><span class="progress-track"><span class="progress-fill" style="width:${Math.round(answered / questions.length * 100)}%"></span></span><span>${answered}/${questions.length}</span></button>` : done ? '' : `<button type="button" class="essay-add" data-action="open-essay" data-id="${id}" aria-label="${name} 자소서 작성">${icon('plus')}작성</button>`;
+  const essay = questions.length ? `<button type="button" class="essay-progress${over ? ' over' : ''}" data-action="open-essay" data-id="${id}"${over ? ` title="글자 수를 넘긴 문항 ${over}개"` : ''} aria-label="${name} 자소서 ${answered}/${questions.length} 문항${over ? `, ${over}개 글자 수 초과` : ''}"><span class="progress-track"><span class="progress-fill" style="width:${Math.round(answered / questions.length * 100)}%"></span></span><span>${answered}/${questions.length}</span></button>` : done ? '' : `<button type="button" class="essay-add" data-action="open-essay" data-id="${id}" aria-label="${name} 자소서 작성">${icon('plus')}작성</button>`;
   return `<tr class="data-row${done && item.status !== '최종 합격' ? ' is-done' : ''}${item.id === selectedId ? ' peeked' : ''}" data-id="${id}">
     <td><button type="button" class="row-title" data-action="open-posting" data-id="${id}"><span class="row-title-text">${name || '<span class="placeholder">이름 없음</span>'}</span><span class="open-hint">${icon('open')}열기</span></button></td>
     <td class="edit-cell role-cell" title="${escapeHtml(item.originalTitle || item.role)}"><button type="button" class="cell-edit" data-action="edit-role" data-id="${id}" aria-label="${name} 직무 수정">${item.role ? escapeHtml(item.role) : '<span class="placeholder">비어 있음</span>'}</button></td>
@@ -89,8 +89,8 @@ export function toggleAgenda() {
 function agendaEssay(entry) {
   if (entry.kind !== 'deadline') return '';
   const id = escapeHtml(entry.posting.id); const name = escapeHtml(entry.posting.organization);
-  const label = !entry.total ? '자소서 쓰기' : entry.answered === entry.total ? `자소서 다 씀 ${entry.answered}/${entry.total}` : `자소서 ${entry.answered}/${entry.total}`;
-  const state = !entry.total || entry.answered < entry.total ? ' todo' : ' done';
+  const label = essayProgressLabel(entry);
+  const state = entry.over ? ' over' : !entry.total || entry.answered < entry.total ? ' todo' : ' done';
   return `<button type="button" class="agenda-essay${state}" data-action="open-essay" data-id="${id}" aria-label="${name} ${label}">${escapeHtml(label)}</button>`;
 }
 
@@ -200,13 +200,13 @@ export const closingStatus = status => ({ '지원 완료': '서류 불합격', '
 function boardCard(item, showStatus = true) {
   const schedule = nextRelevant(item);
   const questions = item.questions || [];
-  const answered = questions.filter(question => question.answer?.trim()).length;
+  const { answered, over } = essayProgress(questions);
   const id = escapeHtml(item.id);
   return `<article class="board-card${item.id === selectedId ? ' peeked' : ''}" draggable="true" tabindex="0" data-action="open-posting" data-id="${id}" aria-label="${escapeHtml(item.organization)} 열기">
     <div class="card-title">${escapeHtml(item.organization) || '<span class="placeholder">이름 없음</span>'}</div>
     ${item.role ? `<div class="card-role">${escapeHtml(item.role)}</div>` : ''}
     ${schedule ? `<div class="card-meta">${scheduleHtml(item, schedule)}</div>` : ''}
-    ${showStatus || questions.length ? `<div class="card-foot">${showStatus ? `<select class="${statusTag(item.status)} tag-select" data-field="status" data-id="${id}" aria-label="${escapeHtml(item.organization)} 진행 상태">${optionsHtml(statusOptions, item.status)}</select>` : '<span></span>'}${questions.length ? `<span class="card-essay">${icon('doc')}${answered}/${questions.length}</span>` : ''}</div>` : ''}
+    ${showStatus || questions.length ? `<div class="card-foot">${showStatus ? `<select class="${statusTag(item.status)} tag-select" data-field="status" data-id="${id}" aria-label="${escapeHtml(item.organization)} 진행 상태">${optionsHtml(statusOptions, item.status)}</select>` : '<span></span>'}${questions.length ? `<span class="card-essay${over ? ' over' : ''}"${over ? ` title="글자 수를 넘긴 문항 ${over}개"` : ''}>${icon('doc')}${answered}/${questions.length}${over ? ' 초과' : ''}</span>` : ''}</div>` : ''}
   </article>`;
 }
 
