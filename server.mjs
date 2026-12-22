@@ -484,7 +484,12 @@ async function handleFiles(request, response, url) {
     if (fromPhone(request)) return sendJson(response, 409, { error: '첨부 파일은 컴퓨터에서 열어 주세요. 폰에서는 아직 열 수 없어요.' });
     openWithDefaultApp(path); return sendJson(response, 200, { ok: true });
   }
-  if (!action && request.method === 'DELETE') { await rm(join(filesDir, id), { recursive: true, force: true }); return sendJson(response, 200, { ok: true }); }
+  if (!action && request.method === 'DELETE') {
+    // 윈도우에서 다른 프로그램(한글·워드 등)이 열고 있는 파일은 지울 수 없다. 잠깐 더 해 보고, 안 되면 이유를 알린다.
+    try { await rm(join(filesDir, id), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); }
+    catch (error) { console.error(`첨부 파일을 지우지 못했어요: ${error.message}`); return sendJson(response, 409, { error: '파일을 열어 둔 프로그램이 있으면 닫고 다시 해 주세요.' }); }
+    return sendJson(response, 200, { ok: true });
+  }
   return sendJson(response, 404, { error: '찾을 수 없습니다.' });
 }
 
@@ -548,11 +553,12 @@ async function serverInfo() {
   return { pid: process.pid, root, stale: started !== current };
 }
 
+// 나눠 둔 처리 함수는 반드시 await로 부른다. 그냥 돌려주면 그 안의 오류를 아래 catch가 받지 못해 서버가 통째로 꺼진다.
 const server = http.createServer(async (request, response) => {
   try {
     if (!await allowedHost(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
     const url = new URL(request.url, 'http://127.0.0.1');
-    if (fromPhone(request) && !await phoneSignedIn(request)) return phoneGate(request, response, url);
+    if (fromPhone(request) && !await phoneSignedIn(request)) return await phoneGate(request, response, url);
     if (url.pathname === '/api/update' && request.method === 'POST') {
       if (!await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
       if (updateTask) return sendJson(response, 409, { error: '이미 업데이트 중이에요. 잠시 기다려 주세요.' });
@@ -562,18 +568,18 @@ const server = http.createServer(async (request, response) => {
       finally { updateTask = null; }
     }
     if (url.pathname === '/api/server' && request.method === 'GET' && !fromPhone(request)) return sendJson(response, 200, await serverInfo());
-    if (url.pathname === '/api/files' || url.pathname.startsWith('/api/files/')) return handleFiles(request, response, url);
+    if (url.pathname === '/api/files' || url.pathname.startsWith('/api/files/')) return await handleFiles(request, response, url);
     if (url.pathname === '/api/data' && request.method === 'GET') return sendJson(response, 200, await loadData());
     // 폰에서 열기 설정은 이 컴퓨터의 앱 화면에서만 바꾼다.
     if (url.pathname === '/api/phone' || url.pathname === '/api/phone/serve' || url.pathname === '/api/phone/password') {
       if (fromPhone(request) || !await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
       if (url.pathname === '/api/phone' && request.method === 'GET') return sendJson(response, 200, { ...await phoneStatus(), passwordSet: Boolean((await loadSettings()).phonePassword) });
-      if (url.pathname === '/api/phone/password' && request.method === 'PUT') return setPhonePassword(request, response);
+      if (url.pathname === '/api/phone/password' && request.method === 'PUT') return await setPhonePassword(request, response);
       if (url.pathname === '/api/phone/serve' && request.method === 'POST') return sendJson(response, 200, await enablePhone());
       return sendJson(response, 404, { error: '찾을 수 없습니다.' });
     }
-    if (url.pathname === '/api/ping' && request.method === 'POST') return presence(request, response, 'ping');
-    if (url.pathname === '/api/bye' && request.method === 'POST') return presence(request, response, 'bye');
+    if (url.pathname === '/api/ping' && request.method === 'POST') return await presence(request, response, 'ping');
+    if (url.pathname === '/api/bye' && request.method === 'POST') return await presence(request, response, 'bye');
     if (url.pathname === '/api/data' && request.method === 'PUT') {
       try { return sendJson(response, 200, { saved: true, revision: await saveData(await readBody(request, 200_000_000)) }); }
       catch (error) {
@@ -658,6 +664,8 @@ const server = http.createServer(async (request, response) => {
     response.writeHead(200, { 'Content-Type': mime[extname(filename)], 'Cache-Control': extname(filename) === '.woff2' ? 'public, max-age=31536000, immutable' : 'no-store' });
     response.end(body);
   } catch (error) {
+    // 이미 답을 보내기 시작했으면 다시 보낼 수 없으니 연결만 끊는다.
+    if (response.headersSent) { response.destroy(); return; }
     sendJson(response, 500, { error: error.message });
   }
 });

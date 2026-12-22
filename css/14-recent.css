@@ -59,3 +59,8 @@
 .gb-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; margin-left: 12px; color: var(--text-3); font-size: 12.5px; }
 .gb-summary strong { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .gb-summary-next { overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; max-width: 46ch; }
+
+/* 자소서: 글자 수를 넘긴 문항이 있음 */
+.agenda-essay.over { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
+:is(.essay-progress, .card-essay, .essay-written).over { color: var(--danger); }
+.essay-progress.over .progress-fill { background: var(--danger); }

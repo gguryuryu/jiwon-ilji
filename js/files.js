@@ -50,12 +50,20 @@ async function openFile(id) {
   else if (!response?.ok) showToast((await response?.json().catch(() => null))?.error || '파일을 열지 못했어요.');
 }
 
+// 다른 프로그램이 파일을 열고 있으면(윈도우) 지우지 못한다. 알리고, 닫은 뒤 다시 지울 수 있게 한다.
+async function deleteStored(file) {
+  const response = await fetch(`/api/files/${encodeURIComponent(file.id)}`, { method: 'DELETE', headers: appHeaders }).catch(() => null);
+  if (response?.ok || response?.status === 404) return;
+  const reason = (await response?.json().catch(() => null))?.error || '앱 서버에 연결하지 못했어요.';
+  showToast(`‘${file.name}’을(를) 컴퓨터에서 지우지 못했어요 · ${reason}`, { label: '다시 지우기', run: () => deleteStored(file) });
+}
+
 function removeFile(item, id) {
   const index = (item.files || []).findIndex(file => file.id === id); if (index < 0) return;
   const [removed] = item.files.splice(index, 1);
   item.updatedAt = new Date().toISOString(); persist(); refresh(item);
   // 알림이 사라진 뒤(되돌리기를 누르지 않았으면) 컴퓨터에서도 지운다.
-  pendingDeletes.set(id, setTimeout(() => { pendingDeletes.delete(id); fetch(`/api/files/${encodeURIComponent(id)}`, { method: 'DELETE', headers: appHeaders }).catch(() => {}); }, 9000));
+  pendingDeletes.set(id, setTimeout(() => { pendingDeletes.delete(id); deleteStored(removed); }, 9000));
   showToast(`‘${removed.name}’을(를) 지웠어요.`, { label: '되돌리기', run: () => {
     clearTimeout(pendingDeletes.get(id)); pendingDeletes.delete(id);
     item.files.splice(Math.min(index, item.files.length), 0, removed); item.updatedAt = new Date().toISOString(); persist(); refresh(item);

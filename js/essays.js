@@ -3,7 +3,7 @@
 import { main } from './dom.js';
 import { shareMenuHtml } from './essay-pdf.js';
 import { filesHtml } from './files.js';
-import { essayGroups, experiencePlainText, similarAnswers, snapshotAnswer, statusColor, statusTag } from './model.js';
+import { essayGroups, essayProgress, experiencePlainText, similarAnswers, snapshotAnswer, statusColor, statusTag } from './model.js';
 import { markdownToHtml } from './experiences.js';
 import { refreshHistoryButton, renderQuestions, wireQuestions } from './posting-detail.js';
 import { navTo, routeHash } from './router.js';
@@ -26,11 +26,12 @@ function deadlineCell(item, group) {
 
 // 한 줄: 진행 상태 색 점(달력처럼 색으로만, 이름은 마우스를 올리면) · 기업명 · 마감
 function rowHtml(item, group, current) {
+  const { answered, total, over } = essayProgress(item.questions);
   const active = item === current;
   return `<button type="button" class="essay-item${active ? ' active' : ''}" data-id="${esc(item.id)}"${active ? ' aria-current="true"' : ''} title="${esc([item.organization, item.role, item.status].filter(Boolean).join(' · '))}">
     <span class="essay-dot" style="--c: var(--c-${statusColor(item.status)})" aria-label="${esc(item.status)}"></span>
     <span class="essay-org">${item.organization ? esc(item.organization) : '<span class="placeholder">이름 없음</span>'}</span>
-    <span class="essay-written" title="답변을 쓴 문항 / 전체 문항">${item.questions?.length ? `${item.questions.filter(question => question.answer?.trim()).length}/${item.questions.length}` : '미작성'}</span>
+    <span class="essay-written${over ? ' over' : ''}" title="${over ? `글자 수를 넘긴 문항 ${over}개` : '답변을 쓴 문항 / 전체 문항'}">${total ? `${answered}/${total}${over ? ' 초과' : ''}` : '미작성'}</span>
     <span class="essay-deadline">${deadlineCell(item, group)}</span>
   </button>`;
 }

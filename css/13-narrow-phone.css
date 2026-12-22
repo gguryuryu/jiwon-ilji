@@ -165,4 +165,4 @@
 .phone-url { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .phone-url .secondary-button { display: inline-flex; align-items: center; gap: 6px; }
 .phone-url .icon { width: 15px; height: 15px; }
-.phone-dialog .field-help.error { color: var(--danger); }
+:is(.phone-dialog, #relogin-dialog) .field-help.error { color: var(--danger); }

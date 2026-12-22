@@ -1,6 +1,6 @@
 // 진행 상태·일정 규칙과 데이터 모양 맞추기(예전 형식 옮기기)
 import { defaultProfileFields, tidyProfile } from './profile-model.js';
-import { todayKey, uid, validUrl } from './util.js';
+import { charCount, todayKey, uid, validUrl } from './util.js';
 
 export const statusOptions = [
   '관심', '자소서 작성 중', '지원 완료', '서류 심사 중', '필기 전형 예정', '1차 면접 예정', '2차 면접 예정',
@@ -81,6 +81,23 @@ const shiftDay = (key, days) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
+// 자소서가 얼마나 됐는지: 답을 쓴 문항, 전체 문항, 글자 수 제한(공백 포함)을 넘긴 문항
+export function essayProgress(questions) {
+  const list = questions || [];
+  return {
+    answered: list.filter(question => question.answer?.trim()).length,
+    total: list.length,
+    over: list.filter(question => Number(question.limit) > 0 && charCount(question.answer).withSpaces > Number(question.limit)).length,
+  };
+}
+
+// 이번 주 할 일의 자소서 버튼 글. 다 썼어도 글자 수를 넘긴 문항이 있으면 '다 씀'이라고 하지 않는다.
+export function essayProgressLabel({ answered, total, over }) {
+  if (!total) return '자소서 쓰기';
+  if (over) return answered === total ? `자소서 ${over}개 글자 수 초과` : `자소서 ${answered}/${total} · ${over}개 초과`;
+  return answered === total ? `자소서 다 씀 ${answered}/${total}` : `자소서 ${answered}/${total}`;
+}
+
 export function weekAgenda(postings, today = todayKey()) {
   const last = shiftDay(today, agendaDays);
   const within = date => Boolean(date) && date >= today && date <= last;
@@ -88,8 +105,7 @@ export function weekAgenda(postings, today = todayKey()) {
   for (const item of postings) {
     const group = groupFor(item);
     if (group === 'interest' && within(item.deadline)) {
-      const questions = item.questions || [];
-      entries.push({ kind: 'deadline', posting: item, date: item.deadline, time: item.deadlineTime || '', label: '접수 마감', answered: questions.filter(question => question.answer?.trim()).length, total: questions.length });
+      entries.push({ kind: 'deadline', posting: item, date: item.deadline, time: item.deadlineTime || '', label: '접수 마감', ...essayProgress(item.questions) });
     }
     if (group === 'active' && within(item.nextDate)) entries.push({ kind: 'event', posting: item, date: item.nextDate, time: item.nextTime || '', label: item.nextLabel?.trim() || '다음 일정' });
   }
