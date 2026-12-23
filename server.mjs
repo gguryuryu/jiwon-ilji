@@ -8,11 +8,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { privateAddress, decode, meta, jobPosting, decodedHtml, normalizedDate, normalizedTime, normalizedEmployment, cleanOrganization, pageTitleParts, roleFromTitle, jobAlioFields, textDeadline, pageText, parseEventFields } from './lib/parse.mjs';
 import { createUpdater } from './lib/update.mjs';
 import { AlioError, fetchAlioPostings } from './lib/alio.mjs';
+import { prepareStorage } from './lib/storage.mjs';
 import { createLimiter, hashPassword, loginPage, minPasswordLength, newSession, readCookie, sessionCookie, validSession, verifyPassword } from './lib/phone-auth.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const dataPath = process.env.JOB_TRACKER_DATA_PATH ? resolve(process.env.JOB_TRACKER_DATA_PATH) : join(root, 'data', 'job-search.json');
-const settingsPath = join(dirname(dataPath), 'settings.json');
+// 기록 자리는 포트를 잡은 뒤 openStorage()가 정한다(예전 버전의 기록을 옮기는 일도 그때 한다). 그 전에는 요청을 처리하지 않는다.
+let dataPath; let settingsPath; let backupDir; let filesDir;
+let storageNotice = null; // 화면에 한 번 알릴 일(lib/storage.mjs)
+let storageReady; // openStorage()가 끝나면 풀리는 약속
 const port = Number(process.env.PORT || 4173);
 const empty = { version: 1, postings: [], experiences: [], calendarEvents: [] };
 const pullUpdate = createUpdater(root);
@@ -23,6 +26,16 @@ let alioCache = null; // { key, at, items }
 if (Number(process.versions.node.split('.')[0]) < 22) {
   console.error(`Node.js ${process.versions.node}이(가) 설치되어 있어요. 지원일지는 Node.js 22 이상이 필요합니다. https://nodejs.org 에서 LTS 버전을 설치해 주세요.`);
   process.exit(1);
+}
+
+async function openStorage() {
+  if (process.env.JOB_TRACKER_DATA_PATH) dataPath = resolve(process.env.JOB_TRACKER_DATA_PATH);
+  else {
+    const { dir, notice } = await prepareStorage(root);
+    dataPath = join(dir, 'job-search.json'); storageNotice = notice;
+  }
+  const dir = dirname(dataPath);
+  settingsPath = join(dir, 'settings.json'); backupDir = join(dir, 'backups'); filesDir = join(dir, 'files');
 }
 
 async function loadData() {
@@ -80,7 +93,6 @@ function saveData(value) {
 // 저장으로 덮어쓰기 전에 지금 파일을 backups/ 에 복사해 둔다. 잘못된 저장 한 번으로 기록이 통째로 사라지지 않게 한다.
 // 글을 쓰는 동안에는 저장이 자주 일어나므로 backupMs(기본 10분)에 한 번만 남긴다.
 // 최근 backupKeep개(기본 12개, 약 2시간 분량)와, 그보다 오래된 것은 날짜마다 마지막 하나씩 backupDays일(기본 30일) 동안 둔다.
-const backupDir = join(dirname(dataPath), 'backups');
 const backupMs = Number(process.env.JIWON_BACKUP_MS ?? 600_000);
 const backupKeep = 12;
 const backupDays = 30;
@@ -278,7 +290,6 @@ function staticFile(pathname) {
 
 // ---------- 기업별 자료 파일(공고문 등) ----------
 // 기록 파일 옆 files/<id>/<원래 이름> 에 둔다. 기록(job-search.json)에는 이름·크기만 적고, 파일은 이 컴퓨터에만 있다.
-const filesDir = join(dirname(dataPath), 'files');
 const fileLimit = 50 * 1024 * 1024;
 const fileIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -505,6 +516,7 @@ let lastSeen = Date.now();
 let lastSweep = Date.now();
 
 async function shutdown() {
+  await storageReady?.catch(() => {});
   await writeChain.catch(() => {});
   await updateTask?.catch(() => {});
   server.close();
@@ -558,6 +570,9 @@ const server = http.createServer(async (request, response) => {
   try {
     if (!await allowedHost(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
     const url = new URL(request.url, 'http://127.0.0.1');
+    // 서버 정보는 기록을 옮기는 중에도 답한다. 앱이 느린 서버를 예전 서버로 잘못 알고 끄지 않게 한다.
+    if (url.pathname === '/api/server' && request.method === 'GET' && !fromPhone(request)) return sendJson(response, 200, await serverInfo());
+    await storageReady;
     if (fromPhone(request) && !await phoneSignedIn(request)) return await phoneGate(request, response, url);
     if (url.pathname === '/api/update' && request.method === 'POST') {
       if (!await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
@@ -567,7 +582,13 @@ const server = http.createServer(async (request, response) => {
       catch (error) { return sendJson(response, error.status || 500, { error: error.status ? error.message : '업데이트하지 못했어요. 잠시 후 다시 눌러 주세요.' }); }
       finally { updateTask = null; }
     }
-    if (url.pathname === '/api/server' && request.method === 'GET' && !fromPhone(request)) return sendJson(response, 200, await serverInfo());
+    // 기록 폴더: 이 컴퓨터의 앱 화면에서만 위치를 보고 연다. 알릴 일은 한 번만 준다.
+    if (url.pathname === '/api/storage' || url.pathname === '/api/storage/open') {
+      if (fromPhone(request) || !await fromApp(request)) return sendJson(response, 403, { error: '허용되지 않은 요청입니다.' });
+      if (url.pathname === '/api/storage' && request.method === 'GET') { const notice = storageNotice; storageNotice = null; return sendJson(response, 200, { folder: dirname(dataPath), notice }); }
+      if (url.pathname === '/api/storage/open' && request.method === 'POST') { await mkdir(dirname(dataPath), { recursive: true }); openWithDefaultApp(dirname(dataPath)); return sendJson(response, 200, { ok: true }); }
+      return sendJson(response, 404, { error: '찾을 수 없습니다.' });
+    }
     if (url.pathname === '/api/files' || url.pathname.startsWith('/api/files/')) return await handleFiles(request, response, url);
     if (url.pathname === '/api/data' && request.method === 'GET') return sendJson(response, 200, await loadData());
     // 폰에서 열기 설정은 이 컴퓨터의 앱 화면에서만 바꾼다.
@@ -689,4 +710,6 @@ server.on('error', async error => {
 });
 
 server.listen(port, '127.0.0.1', () => {
+  storageReady = openStorage();
+  storageReady.catch(error => { console.error(`기록 폴더를 열지 못했어요: ${error.message}`); process.exit(1); });
   lastSeen = Date.now(); console.log(`지원일지: ${appUrl}${process.stdout.isTTY ? ' (이 창을 닫으면 앱이 꺼집니다)' : ''}`); openBrowser(); });
