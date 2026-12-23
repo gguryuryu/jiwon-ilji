@@ -16,6 +16,7 @@ import { persist, refreshFromServer, saveCurrentEditor, startFromServer } from '
 import { animateReorder, flushPending, reducedMotion, setSaveState, showToast, syncTabIndicators } from './ui.js';
 import { autoGrow, dateKey, escapeHtml, formatDateLong, icon, todayKey, uid } from './util.js';
 import { setupUpdateButton } from './update.js';
+import { showStorageNotice } from './storage.js';
 import './phone.js';
 import './label-pick.js';
 import { alioState, openAlioDialog, syncAlio } from './alio.js';
@@ -405,6 +406,7 @@ try {
   history.replaceState({ scrollY: 0 }, '', routeHash(view, selectedId));
   render();
   startPresence();
+  showStorageNotice();
   try {
     calendarState.connected = Boolean((await (await fetch('/api/calendar')).json()).connected);
     if (calendarState.connected) { if (view === 'calendar') renderCalendar(); syncGoogleCalendar(); }
