@@ -14,12 +14,14 @@ const missing = path => access(path).then(() => false, () => true);
 
 async function setup(t, records = { 'job-search.json': '{"version":1,"revision":7}' }) {
   const base = await mkdtemp(join(tmpdir(), 'jiwon-storage-'));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  // 켜 둔 것을 먼저 끄고 폴더를 지운다. 윈도우는 실행 중인 프로그램의 폴더를 지우지 못하고, 뒷정리 하나가 실패하면 다음 뒷정리도 건너뛴다.
+  const running = [];
+  t.after(async () => { for (const stop of running) await stop(); await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const root = join(base, 'app'); const target = join(base, 'home', 'jiwon-ilji', 'data');
   await mkdir(root);
   const put = async (dir, files) => { for (const [name, text] of Object.entries(files)) { await mkdir(dirname(join(dir, name)), { recursive: true }); await writeFile(join(dir, name), text); } };
   if (records) await put(join(root, 'data'), records);
-  return { base, root, target, put, legacy: join(root, 'data') };
+  return { base, root, target, put, running, legacy: join(root, 'data') };
 }
 
 test('기록 자리: 운영체제별로 앱 폴더 밖', () => {
@@ -112,7 +114,7 @@ test('data를 직접 다른 폴더로 이어 두었으면 그대로 쓴다', asy
 });
 
 test('서버: 켤 때 옮기고 새 자리에 저장하며, 예전 서버가 켜져 있으면 옮기지 않는다', async t => {
-  const { base, root, target: _, legacy } = await setup(t, { 'job-search.json': JSON.stringify({ version: 1, revision: 7, postings: [], experiences: [], calendarEvents: [] }) });
+  const { base, root, running, legacy } = await setup(t, { 'job-search.json': JSON.stringify({ version: 1, revision: 7, postings: [], experiences: [], calendarEvents: [] }) });
   await cp(join(project, 'server.mjs'), join(root, 'server.mjs')); await cp(join(project, 'lib'), join(root, 'lib'), { recursive: true });
   const home = join(base, 'user'); await mkdir(home);
   const env = { ...process.env, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, 'local'), XDG_DATA_HOME: join(home, 'share'), JIWON_TAILNET_HOST: '' };
@@ -121,14 +123,17 @@ test('서버: 켤 때 옮기고 새 자리에 저장하며, 예전 서버가 켜
   assert.ok(target.startsWith(base), '시험이 진짜 기록 폴더를 쓰지 않는다');
   // 빈 포트를 하나 잡아 '예전 서버가 켜져 있는' 상황을 만든다.
   const blocker = createServer(socket => socket.destroy()); await new Promise(resolve => blocker.listen(0, '127.0.0.1', resolve));
+  running.push(() => new Promise(resolve => blocker.close(resolve))); // 이미 닫혔어도 괜찮다
   env.PORT = String(blocker.address().port);
-  const start = () => { const child = spawn(process.execPath, ['server.mjs'], { cwd: root, env, stdio: 'ignore' }); return { child, exited: new Promise(resolve => child.on('exit', resolve)) }; };
+  const start = () => {
+    const child = spawn(process.execPath, ['server.mjs'], { cwd: root, env, stdio: 'ignore' }); const exited = new Promise(resolve => child.on('exit', resolve));
+    running.push(async () => { child.kill(); await exited; }); return { exited };
+  };
   await start().exited;
   assert.ok(await missing(target), '포트를 못 잡은 서버는 기록을 옮기지 않는다');
   await new Promise(resolve => blocker.close(resolve));
 
-  const server = start();
-  t.after(async () => { server.child.kill(); await server.exited; });
+  start();
   const url = `http://127.0.0.1:${env.PORT}`; const app = { 'x-jiwon-ilji': '1' };
   let loaded;
   for (let attempt = 0; attempt < 60 && !loaded; attempt++) loaded = await fetch(`${url}/api/data`).then(response => response.json(), () => new Promise(resolve => setTimeout(resolve, 100)));
